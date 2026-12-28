@@ -6,28 +6,42 @@
     Parameters:
       $field     field name of the rows (placeholder_values | default_placeholder_values)
       $rows      array of ['key' => …, 'value' => …]
+      $prefillConditions  start conditions without a stored value with the standard
       $current   optional: what each placeholder resolves to for a saved contract
 --}}
 @php
-    $rows = array_values(array_map(fn ($r) => [
-        'key' => (string) ($r['key'] ?? ''),
-        'value' => (string) ($r['value'] ?? ''),
-    ], is_array($rows ?? null) ? $rows : []));
+    use App\Services\ContractConditions;
+    use App\Services\ContractPlaceholders;
+
+    $rows = ContractPlaceholders::formRows($rows ?? []);
     $current ??= null;
+    $prefillConditions ??= false;
+    $isTemplate = $field === 'default_placeholder_values';
     $rowErrors = collect($errors->get($field . '.*'))->flatten()->unique();
 @endphp
+@include('admin.partials.contract-conditions-script')
 <div class="border-t border-gray-200 dark:border-gray-700 pt-6"
-     x-data="contractPlaceholderValues(@js($rows))"
+     x-data="contractPlaceholderValues(@js($rows), @js($prefillConditions))"
      @placeholder-values-set.window="setRows($event.detail)">
     <input type="hidden" name="{{ $field }}_submitted" value="" x-bind:value="'1'">
 
-    <div class="flex justify-between items-center mb-1">
-        <p class="text-sm font-medium text-gray-700 dark:text-gray-300">Vertragswerte für Platzhalter</p>
+    <p class="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Konditionen</p>
+    <p class="text-xs text-gray-500 dark:text-gray-400 mb-3">
+        @if($isTemplate)
+            Leer lassen, damit der Standard aus den <a href="{{ route('admin.settings.contract-conditions') }}" class="text-blue-600 dark:text-blue-400 hover:underline">Vertragskonditionen</a> gilt. Nur ausfüllen, was bei dieser Vorlage abweicht.
+        @else
+            Diese Werte setzen Ansicht und PDF in der Vertragssprache ein. Der Standard kommt aus den <a href="{{ route('admin.settings.contract-conditions') }}" class="text-blue-600 dark:text-blue-400 hover:underline">Vertragskonditionen</a> bzw. aus der Vorlage.
+        @endif
+    </p>
+    @include('admin.partials.contract-condition-fields', ['field' => $field, 'showStandard' => true])
+
+    <div class="flex justify-between items-center mt-6 mb-1">
+        <p class="text-sm font-medium text-gray-700 dark:text-gray-300">Weitere Platzhalter</p>
         <button type="button" @click="add()" class="text-xs text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300">+ Wert</button>
     </div>
     <p class="text-xs text-gray-500 dark:text-gray-400 mb-3">
-        Steht in einem Text z.&nbsp;B. <code class="font-mono">{notice_period}</code>, setzen Ansicht und PDF hier den Wert ein, etwa «drei Wochen».
-        Ein neuer Vertrag übernimmt die Werte der Vorlage und kann sie anpassen. Namen, Anteile und Daten füllt der Vertrag selbst, siehe unten.
+        Steht ein eigener Platzhalter wie <code class="font-mono">{album_budget}</code> in einem Text, erscheint hier automatisch ein Feld dafür.
+        Namen, Anteile und Daten füllt der Vertrag selbst.
     </p>
 
     <div class="space-y-2">
@@ -35,17 +49,17 @@
             <div class="flex items-center gap-2">
                 <div class="flex items-center w-56 flex-shrink-0">
                     <span class="text-sm text-gray-400 font-mono mr-1">{</span>
-                    <input type="text" :name="'{{ $field }}['+index+'][key]'" x-model="row.key" placeholder="notice_period" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 text-sm font-mono focus:border-blue-500 focus:ring-blue-500">
+                    <input type="text" :name="'{{ $field }}['+index+'][key]'" x-model="row.key" placeholder="album_budget" @input="row.auto = false" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 text-sm font-mono focus:border-blue-500 focus:ring-blue-500">
                     <span class="text-sm text-gray-400 font-mono ml-1">}</span>
                 </div>
-                <input type="text" :name="'{{ $field }}['+index+'][value]'" x-model="row.value" placeholder="drei Wochen" class="flex-1 min-w-0 rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 text-sm focus:border-blue-500 focus:ring-blue-500">
+                <input type="text" :name="'{{ $field }}['+index+'][value]'" x-model="row.value" placeholder="Wert, z.B. CHF 5'000" class="flex-1 min-w-0 rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 text-sm focus:border-blue-500 focus:ring-blue-500">
                 <button type="button" @click="remove(index)" title="Wert entfernen" class="text-red-400 hover:text-red-600 flex-shrink-0">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                 </button>
             </div>
         </template>
     </div>
-    <p x-show="rows.length === 0" class="text-xs text-gray-400 italic">Noch keine Vertragswerte.</p>
+    <p x-show="rows.length === 0" class="text-xs text-gray-400 italic">Keine weiteren Platzhalter.</p>
     @foreach($rowErrors as $message)
         <p class="text-red-500 text-xs mt-1">{{ $message }}</p>
     @endforeach
@@ -96,31 +110,3 @@
         </div>
     </div>
 </div>
-
-@once
-<script>
-function contractPlaceholderValues(initial) {
-    const normalize = (r) => ({ key: r?.key ?? '', value: r?.value ?? '' });
-
-    return {
-        rows: (initial || []).map(normalize),
-        copied: null,
-        add() {
-            this.rows.push({ key: '', value: '' });
-        },
-        remove(index) {
-            this.rows.splice(index, 1);
-        },
-        /** Applying a contract template replaces the whole list. */
-        setRows(rows) {
-            this.rows = (rows || []).map(normalize);
-        },
-        copy(text) {
-            navigator.clipboard?.writeText(text);
-            this.copied = text;
-            setTimeout(() => { if (this.copied === text) this.copied = null; }, 1500);
-        },
-    };
-}
-</script>
-@endonce

@@ -173,6 +173,7 @@
                     <label for="subject" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Vertragsgegenstand</label>
                     <input type="text" name="subject_heading" value="{{ old('subject_heading', $blankContract->subject_heading ?? '') }}" placeholder="Eigener Titel (Standard: Vertragsgegenstand)" class="w-72 rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 text-xs focus:border-blue-500 focus:ring-blue-500">
                 </div>
+                @include('admin.partials.contract-placeholder-button')
                 <textarea name="subject" id="subject" rows="3" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 text-sm focus:border-blue-500 focus:ring-blue-500" placeholder="Beschreibung des Vertragsgegenstands...">{{ old('subject') }}</textarea>
             </div>
 
@@ -189,6 +190,7 @@
                     <input type="text" name="relations_heading" value="{{ old('relations_heading', $blankContract->relations_heading ?? '') }}" placeholder="Eigener Titel, z.B. Aufnahmen" class="w-72 rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 text-xs focus:border-blue-500 focus:ring-blue-500">
                 </div>
                 <p class="text-xs text-gray-500 dark:text-gray-400 mb-2">Einleitungstext zu den verknüpften Projekten, Tracks und Produkten (im PDF). Bei Tracks werden die Credits automatisch eingeblendet.</p>
+                @include('admin.partials.contract-placeholder-button')
                 <textarea name="relations_note" id="relations_note" rows="2" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 text-sm focus:border-blue-500 focus:ring-blue-500">{{ old('relations_note', 'Folgende Songs sind Bestandteil dieses Vertrages.') }}</textarea>
             </div>
 
@@ -214,6 +216,7 @@
             @include('admin.partials.contract-placeholders', [
                 'field' => 'placeholder_values',
                 'rows' => old('placeholder_values', []),
+                'prefillConditions' => true,
             ])
 
             @include('admin.partials.contract-logo', ['model' => null, 'offerTemplateLogo' => true])
@@ -322,9 +325,7 @@ function contractForm() {
                     const el = document.querySelector(`[name="${field}"]`);
                     if (value && el) el.value = value;
                 });
-                if (data.default_placeholder_values && data.default_placeholder_values.length > 0) {
-                    window.dispatchEvent(new CustomEvent('placeholder-values-set', { detail: data.default_placeholder_values }));
-                }
+                window.dispatchEvent(new CustomEvent('placeholder-values-set', { detail: data.default_placeholder_values || [] }));
                 if (data.default_sections && data.default_sections.length > 0) {
                     window.dispatchEvent(new CustomEvent('contract-sections-set', {
                         detail: { editorId: 'terms', sections: data.default_sections }

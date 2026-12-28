@@ -11,6 +11,7 @@ use App\Models\ContractType;
 use App\Models\Document;
 use App\Models\Organization;
 use Illuminate\Http\Request;
+use App\Services\ContractConditions;
 use App\Services\ContractPlaceholders;
 use App\Services\DocumentStorage;
 use Illuminate\Support\Facades\Storage;
@@ -318,7 +319,12 @@ class ContractTemplateController extends Controller
 
         // The Vertragswerte editor builds its rows in the browser as well.
         if ($request->filled('default_placeholder_values_submitted')) {
-            $defaults['default_placeholder_values'] = ContractPlaceholders::storedRows($request->input('default_placeholder_values', []));
+            // A condition left empty follows the standard from the settings
+            $rows = array_values(array_filter(
+                ContractPlaceholders::rows($request->input('default_placeholder_values', [])),
+                fn ($row) => $row['value'] !== '' || !ContractConditions::isCondition($row['key'])
+            ));
+            $defaults['default_placeholder_values'] = $rows !== [] ? $rows : null;
         }
 
         // The search fields build their inputs in the browser; a section that
