@@ -103,7 +103,7 @@
             ])
 
             @include('admin.partials.contract-territory', [
-                'territory' => old('territory', $blankContract->territory ?? []),
+                'territory' => old('territory', $prefill['territory']),
                 'territoryPresets' => $territoryPresets,
             ])
 
@@ -180,7 +180,7 @@
             @include('admin.partials.rights-editor', [
                 'rightsLabelA' => old('rights_label_a', ''),
                 'rightsLabelB' => old('rights_label_b', ''),
-                'rightsLabels' => old('rights_labels', []),
+                'rightsLabels' => old('rights_labels', $prefill['rights_labels']),
                 'rightsData' => old('rights', $prefill['rights']),
             ])
 
@@ -195,7 +195,7 @@
             </div>
 
             <div>
-                @include('admin.partials.project-search', ['selected' => collect()])
+                @include('admin.partials.project-search', ['selected' => $prefill['projects']])
             </div>
 
             <div>
@@ -262,24 +262,9 @@ function contractForm() {
         init() {
             this.$watch('parties', () => this.dispatchPartyNames());
             this.$nextTick(() => this.dispatchPartyNames());
-            // Opened for a product from the contract overview: apply the chosen template,
-            // then put the own label and the band back in if the template brought other parties.
-            const prefill = @json(['template_id' => old('template_id') ? null : $prefill['template_id'], 'parties' => old('parties') ? [] : $prefill['parties']]);
-            if (prefill.template_id) {
-                this.$nextTick(async () => {
-                    await this.onTemplateChange(String(prefill.template_id));
-                    this.keepParties(prefill.parties);
-                });
-            }
-        },
-        keepParties(wanted) {
-            wanted.forEach(want => {
-                if (!want.organization_id) return; // an open slot to pick the artists in
-                if (this.parties.some(p => p.type === 'organization' && String(p.organization_id) === want.organization_id)) return;
-                const empty = this.parties.find(p => !p.organization_id && !p.contact_id);
-                if (empty) Object.assign(empty, { type: 'organization', organization_id: want.organization_id, contact_id: '' });
-                else this.parties.push({ ...want, share: 0 });
-            });
+            // Opened for a product: the server fits the template to it
+            const templateId = @json(old('title') === null && old('parties') === null ? $prefill['template_id'] : null);
+            if (templateId) this.$nextTick(() => this.onTemplateChange(String(templateId)));
         },
         dispatchPartyNames() {
             const names = this.parties.map(p => {
@@ -300,7 +285,7 @@ function contractForm() {
         async onTemplateChange(templateId) {
             if (!templateId) return;
             try {
-                const res = await fetch(`/admin/contract-templates/${templateId}/data`);
+                const res = await fetch(`/admin/contract-templates/${templateId}/data` + @json($prefill['has_product'] ? '?' . http_build_query(request()->only(['release', 'track'])) : ''));
                 const data = await res.json();
                 if (data.contract_type_slug) {
                     document.getElementById('type').value = data.contract_type_slug;

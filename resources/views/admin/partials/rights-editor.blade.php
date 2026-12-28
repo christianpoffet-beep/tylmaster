@@ -88,7 +88,7 @@
                             <div>
                                 <label class="block text-[10px] text-gray-400 mb-0.5" x-text="labelDisplay(j)"></label>
                                 <div class="flex items-center gap-1">
-                                    <input type="number" x-model.number="right.splits[j]" :name="'rights['+index+'][splits]['+j+']'" @input="onSplitInput(index, j)" min="0" max="100" step="0.5" class="w-20 rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 text-sm focus:border-blue-500 focus:ring-blue-500">
+                                    <input type="number" x-model.number="right.splits[j]" :name="'rights['+index+'][splits]['+j+']'" @input="onSplitInput(index, j)" min="0" max="100" step="0.01" class="w-20 rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 text-sm focus:border-blue-500 focus:ring-blue-500">
                                     <span class="text-xs text-gray-400">%</span>
                                 </div>
                             </div>

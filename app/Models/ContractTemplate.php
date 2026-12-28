@@ -110,4 +110,14 @@ class ContractTemplate extends Model
         $type = ContractType::where('slug', $this->contract_type_slug)->first();
         return $type ? $type->color : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300';
     }
+
+    /** The template a contract for a product starts with; another can be chosen in the form */
+    public static function labelStandard(?\Illuminate\Support\Collection $templates = null): ?self
+    {
+        $templates ??= static::orderBy('sort_order')->get(['id', 'name']);
+
+        return $templates->first(fn ($t) => mb_strtolower($t->name) === 'label standard')
+            ?? $templates->first(fn ($t) => str_contains(mb_strtolower($t->name), 'label'))
+            ?? $templates->first();
+    }
 }
