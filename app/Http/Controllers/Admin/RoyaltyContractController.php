@@ -19,9 +19,7 @@ class RoyaltyContractController extends Controller
     {
         $templates = ContractTemplate::orderBy('sort_order')->get(['id', 'name']);
         $template = $templates->firstWhere('id', $request->integer('template'))
-            ?? $templates->first(fn ($t) => mb_strtolower($t->name) === 'label standard')
-            ?? $templates->first(fn ($t) => str_contains(mb_strtolower($t->name), 'label'))
-            ?? $templates->first();
+            ?? ContractTemplate::labelStandard($templates);
 
         $result = $coverage->build($request->boolean('all'));
 

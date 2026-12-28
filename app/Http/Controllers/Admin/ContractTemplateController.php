@@ -12,6 +12,7 @@ use App\Models\Document;
 use App\Models\Organization;
 use Illuminate\Http\Request;
 use App\Services\ContractConditions;
+use App\Services\ContractFromProduct;
 use App\Services\ContractPlaceholders;
 use App\Services\DocumentStorage;
 use Illuminate\Support\Facades\Storage;
@@ -396,9 +397,21 @@ class ContractTemplateController extends Controller
         return $sections !== [] ? $sections : null;
     }
 
-    public function data(ContractTemplate $contractTemplate)
+    /**
+     * The template for the contract form. With ?release=.. or ?track=.. the
+     * parties, splits and territory are those of the product.
+     */
+    public function data(Request $request, ContractTemplate $contractTemplate)
     {
-        return response()->json([
+        $product = ContractFromProduct::fromRequest($request);
+        $fitted = [];
+        if ($product) {
+            $terms = $product->terms($contractTemplate);
+            $fitted = ['default_parties' => $terms['parties'], 'rights' => $terms['rights'], 'rights_labels' => $terms['rights_labels']]
+                + ($product->territory() ? ['default_territory' => $product->territory()] : []);
+        }
+
+        return response()->json($fitted + [
             'contract_type_slug' => $contractTemplate->contract_type_slug,
             'default_status' => $contractTemplate->default_status,
             'language' => $contractTemplate->language ?? 'de',
