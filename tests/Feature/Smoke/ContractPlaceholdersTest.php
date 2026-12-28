@@ -168,7 +168,7 @@ class ContractPlaceholdersTest extends TestCase
 
         $this->assertSame('Gerichtsstand ist {jurisdiction}. Sync: {sync_artist_share} %.', $contract->fillPlaceholders($contract->subject));
         $this->assertSame([
-            'jurisdiction' => 'unbekannt, als Vertragswert erfassen',
+            'jurisdiction' => 'Gerichtsstand fehlt unter «Konditionen»',
             'sync_artist_share' => 'hat in diesem Vertrag keinen Wert',
         ], $contract->placeholders()->problems());
 
@@ -269,7 +269,7 @@ class ContractPlaceholdersTest extends TestCase
         $contract->update(['subject' => 'Kündigungsfrist {notice_period}, {erhält_erhalten}.']);
 
         $this->assertSame('Kündigungsfrist {notice_period}, erhält.', $contract->fillPlaceholders($contract->subject));
-        $this->assertSame(['notice_period' => 'unbekannt, als Vertragswert erfassen'], $contract->fresh()->placeholders()->problems());
+        $this->assertSame(['notice_period' => 'Kündigungsfrist fehlt unter «Konditionen»'], $contract->fresh()->placeholders()->problems());
     }
 
     public function test_the_help_lists_every_automatic_placeholder(): void

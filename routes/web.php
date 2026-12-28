@@ -262,6 +262,9 @@ Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () 
     Route::get('settings/system', [SettingsController::class, 'system'])->name('settings.system');
     Route::post('settings/system', [SettingsController::class, 'updateSystem'])->name('settings.system.update');
 
+    Route::get('settings/contract-conditions', [SettingsController::class, 'contractConditions'])->name('settings.contract-conditions');
+    Route::post('settings/contract-conditions', [SettingsController::class, 'updateContractConditions'])->name('settings.contract-conditions.update');
+
     // Deploy helper: runs migrations and clears caches (no SSH on this hosting)
     Route::post('deploy-refresh', [DeployController::class, 'refresh'])->name('deploy-refresh');
 

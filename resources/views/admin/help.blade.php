@@ -206,6 +206,10 @@
                     <p class="text-sm text-gray-600 dark:text-gray-300">Jeder Vertrag braucht mindestens 2 Parteien. Eine Partei kann eine Organisation (mit optionaler Ansprechperson) oder ein einzelner Kontakt sein. Jede Partei hat einen prozentualen Anteil &ndash; die Summe muss 100% ergeben.</p>
                 </div>
                 <div>
+                    <h4 class="text-sm font-medium text-gray-800 dark:text-gray-100">Konditionen und Platzhalter</h4>
+                    <p class="text-sm text-gray-600 dark:text-gray-300">Kündigungsfrist, Abrechnungsdatum, Abrechnungsperiode, Auszahlungsgrenze und Gerichtsstand haben im Vertrag eigene Felder. Neue Verträge und Entwürfe starten mit dem Standard aus <strong>Settings &rarr; Vertragskonditionen</strong>, eine Vorlage kann davon abweichen. Ändert sich der Standard, bleiben gespeicherte Verträge, wie sie sind. In die Texte kommen die Werte über <strong>Platzhalter einfügen</strong> beim Textfeld; Frist, Daten und Betrag erscheinen in der Vertragssprache. Für einen eigenen Platzhalter wie <code class="text-xs bg-gray-100 dark:bg-gray-700 px-1 rounded">{album_budget}</code> erscheint automatisch ein Feld, sobald er in einem Text steht.</p>
+                </div>
+                <div>
                     <h4 class="text-sm font-medium text-gray-800 dark:text-gray-100">Vertragsnummer</h4>
                     <p class="text-sm text-gray-600 dark:text-gray-300">Die Vertragsnummer wird automatisch generiert (Format: TYL-JJJJ-NNNN).</p>
                 </div>

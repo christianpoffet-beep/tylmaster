@@ -63,6 +63,7 @@
                     </button>
                 </div>
 
+                @include('admin.partials.contract-placeholder-button')
                 <textarea :name="'{{ $prefix }}['+index+'][body]'" x-model="section.body" rows="5" placeholder="Text des Abschnitts …" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 text-sm focus:border-blue-500 focus:ring-blue-500"></textarea>
 
                 <div class="flex flex-wrap gap-4 mt-2">
@@ -92,6 +93,7 @@
             <div class="flex justify-end mb-1">
                 <button type="button" @click="importFromTerms()" class="text-xs text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300">In Abschnitte umwandeln →</button>
             </div>
+            @include('admin.partials.contract-placeholder-button')
             <textarea name="{{ $termsField }}" id="{{ $termsField }}" rows="10" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 text-sm focus:border-blue-500 focus:ring-blue-500 font-mono">{{ $termsValue }}</textarea>
         </div>
     </div>
@@ -100,6 +102,7 @@
     <div class="mt-4">
         <label for="{{ $closingField }}" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Schlusstext vor den Unterschriften</label>
         <p class="text-xs text-gray-500 dark:text-gray-400 mb-2">Optional, z.B. «Dieser Vertrag wird in zweifacher Ausfertigung erstellt.»</p>
+        @include('admin.partials.contract-placeholder-button')
         <textarea name="{{ $closingField }}" id="{{ $closingField }}" rows="2" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 text-sm focus:border-blue-500 focus:ring-blue-500">{{ $closingValue }}</textarea>
     </div>
     @endif

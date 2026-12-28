@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ProfileUpdateRequest;
 use App\Models\Setting;
+use App\Services\ContractConditions;
+use App\Services\ContractPlaceholders;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -100,6 +102,24 @@ class SettingsController extends Controller
         Setting::set('favicon_cursor', (bool) $request->input('favicon_cursor'));
 
         return back()->with('success', 'Systemeinstellungen gespeichert.');
+    }
+
+    /** The standard conditions a new contract starts with */
+    public function contractConditions()
+    {
+        return view('admin.settings.contract-conditions');
+    }
+
+    public function updateContractConditions(Request $request)
+    {
+        $request->validate(ContractPlaceholders::validationRules('conditions'), ContractPlaceholders::validationMessages('conditions'));
+
+        // The fields are built in the browser: without them, nothing changes
+        if ($request->filled('conditions_submitted')) {
+            ContractConditions::setDefaults(ContractPlaceholders::rows($request->input('conditions', [])));
+        }
+
+        return redirect()->route('admin.settings.contract-conditions')->with('success', 'Vertragskonditionen gespeichert.');
     }
 
     private function generateCursorImage(string $faviconPath): void

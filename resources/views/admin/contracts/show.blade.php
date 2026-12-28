@@ -53,7 +53,7 @@
             @if($placeholderProblems)
             <div class="mt-4 rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/20 p-3">
                 <p class="text-sm font-medium text-amber-800 dark:text-amber-300">Platzhalter ohne Wert</p>
-                <p class="text-xs text-amber-700 dark:text-amber-400 mt-0.5">Diese Platzhalter stünden so im PDF. Ergänze sie unter «Bearbeiten» als Vertragswert, oder trage die fehlenden Vertragsdaten ein.</p>
+                <p class="text-xs text-amber-700 dark:text-amber-400 mt-0.5">Diese Platzhalter stünden so im PDF. Ergänze sie unter «<a href="{{ route('admin.contracts.edit', $contract) }}" class="underline">Bearbeiten</a>».@if($contract->status === 'draft') Die Konditionen sind dort mit dem Standard vorausgefüllt, Speichern genügt.@endif</p>
                 <ul class="mt-2 space-y-0.5 text-xs text-amber-800 dark:text-amber-300">
                     @foreach($placeholderProblems as $name => $reason)
                         <li><code class="font-mono">{{ '{' . $name . '}' }}</code>: {{ $reason }}</li>

@@ -43,6 +43,7 @@
         </div>
         <div>
             <label for="{{ $id('zession_notes') }}" class="block text-xs text-gray-500 dark:text-gray-400 mb-1">Notizen zur Zession</label>
+            @include('admin.partials.contract-placeholder-button')
             <textarea name="{{ $id('zession_notes') }}" id="{{ $id('zession_notes') }}" rows="2" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 text-sm focus:border-blue-500 focus:ring-blue-500" placeholder="z.B. Rückzahlungsbedingungen...">{{ $notes }}</textarea>
         </div>
     </div>

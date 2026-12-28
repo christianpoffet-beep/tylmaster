@@ -57,8 +57,32 @@ class ContractPlaceholders
         'je_ihre' => '«je ihre» bzw. «ihre» oder «seine» (nach dem Geschlecht im Kontakt); französisch «leurs»/«ses», englisch «their respective»/«his»/«her», spanisch «sus»',
     ];
 
+    /** Their names in the «Platzhalter einfügen» menu */
+    public const LABELS = [
+        'label_name' => 'Name des Labels',
+        'artist_name' => 'Name Künstlerseite / Band',
+        'artist_members' => 'Personen der Künstlerseite',
+        'artist_interpreten' => '«der Mitglieder von …»',
+        'artist_share' => 'Anteil Künstlerseite in %',
+        'label_share' => 'Anteil Label in %',
+        'sync_artist_share' => 'Anteil Künstlerseite Sync in %',
+        'sync_label_share' => 'Anteil Label Sync in %',
+        'publisher_name' => 'Name des Verlags',
+        'author_name' => 'Name der Urheberseite',
+        'author_names' => 'Personen der Urheberseite',
+        'author_share' => 'Anteil Urheberseite in %',
+        'publisher_share' => 'Anteil Verlag in %',
+        'webshop_url' => 'Website des Labels',
+        'start_date' => 'Vertragsbeginn',
+        'end_date' => 'Vertragsende',
+        'contract_number' => 'Vertragsnummer',
+        'teilt_teilen' => 'teilt / teilen',
+        'meldet_melden' => 'meldet / melden',
+        'je_ihre' => 'je ihre / ihre / seine',
+    ];
+
     /** Verb pairs whose two forms share no common start. */
-    protected const IRREGULAR_VERB_PAIRS = [
+    public const IRREGULAR_VERB_PAIRS = [
         'ist_sind', 'hat_haben', 'wird_werden', 'kann_können', 'darf_dürfen',
         'will_wollen', 'gibt_geben', 'nimmt_nehmen', 'weiss_wissen',
     ];
@@ -95,6 +119,7 @@ class ContractPlaceholders
             $text
         ) ?? $text;
 
+        $text = $this->fillConditionsInContext($text);
         $values = $this->values();
 
         return preg_replace_callback(
@@ -113,6 +138,36 @@ class ContractPlaceholders
             },
             $text
         ) ?? $text;
+    }
+
+    /**
+     * The two conditions whose wording depends on the words around them:
+     * «eine Frist von drei Monaten» (but «beträgt drei Monate»), and no second
+     * «CHF» where the text already has the currency.
+     */
+    protected function fillConditionsInContext(string $text): string
+    {
+        $raw = array_column(self::rows($this->contract->placeholder_values), 'value', 'key');
+
+        $period = $raw['notice_period'] ?? '';
+        if ($period !== '' && $this->language() === 'de') {
+            $text = preg_replace_callback(
+                '/(?<!\p{L})((?:von|mit|nach|seit|vor|binnen|innert|zu)(?:\s+(?:mindestens|wenigstens|höchstens|jeweils))?\s+)\{notice_period\}/iu',
+                fn ($m) => $m[1] . ContractConditions::format('notice_period', $period, 'de', true),
+                $text
+            ) ?? $text;
+        }
+
+        $amount = ContractConditions::amount($raw['payout_threshold'] ?? '');
+        if ($amount !== null) {
+            $text = preg_replace_callback(
+                '/((?<!\p{L})(?:CHF|S?Fr\.)\s*)\{payout_threshold\}|\{payout_threshold\}(\s*(?:CHF|Fr\.|Franken|francs|francos)(?!\p{L}))/iu',
+                fn ($m) => $m[1] . $amount . ($m[2] ?? ''),
+                $text
+            ) ?? $text;
+        }
+
+        return $text;
     }
 
     /**
@@ -161,9 +216,11 @@ class ContractPlaceholders
             preg_match_all('/\{(' . self::NAME . ')\}/u', $this->fill($text), $matches);
             foreach ($matches[1] as $name) {
                 $key = mb_strtolower($name);
-                $problems[$key] = array_key_exists($key, $values)
-                    ? 'hat in diesem Vertrag keinen Wert'
-                    : 'unbekannt, als Vertragswert erfassen';
+                $problems[$key] = match (true) {
+                    ContractConditions::isCondition($key) => ContractConditions::FIELDS[$key]['label'] . ' fehlt unter «Konditionen»',
+                    array_key_exists($key, $values) => 'hat in diesem Vertrag keinen Wert',
+                    default => 'unbekannt, als Vertragswert erfassen',
+                };
             }
         }
 
@@ -197,7 +254,7 @@ class ContractPlaceholders
 
         foreach (self::rows($this->contract->placeholder_values) as $row) {
             if ($row['value'] !== '') {
-                $values[$row['key']] = $row['value'];
+                $values[$row['key']] = ContractConditions::format($row['key'], $row['value'], $this->language());
             } elseif (!array_key_exists($row['key'], $values)) {
                 $values[$row['key']] = null;
             }
@@ -284,6 +341,20 @@ class ContractPlaceholders
     }
 
     /**
+     * Rows for the editor. Unlike rows() it keeps what cannot be stored, so a
+     * rejected name comes back to be corrected.
+     *
+     * @return array<int, array{key: string, value: string}>
+     */
+    public static function formRows($rows): array
+    {
+        return array_values(array_map(fn ($row) => [
+            'key' => (string) ($row['key'] ?? ''),
+            'value' => (string) ($row['value'] ?? ''),
+        ], is_array($rows) ? $rows : []));
+    }
+
+    /**
      * The list as it is stored: null when empty.
      */
     public static function storedRows($rows): ?array
@@ -324,7 +395,15 @@ class ContractPlaceholders
                     }
                 },
             ],
-            $field . '.*.value' => 'nullable|string|max:2000',
+            $field . '.*.value' => [
+                'nullable', 'string', 'max:2000',
+                function ($attribute, $value, $fail) {
+                    $key = self::normalizeKey((string) request()->input(preg_replace('/\.value$/', '.key', $attribute)));
+                    if (!ContractConditions::isValid($key, trim((string) $value))) {
+                        $fail(ContractConditions::FIELDS[$key]['label'] . ': dieses Datum gibt es nicht.');
+                    }
+                },
+            ],
         ];
     }
 
