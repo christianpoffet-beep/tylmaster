@@ -125,18 +125,29 @@ class RoyaltyStatementCalculator
 
             $split = $contract->splitFor('streaming');
             $total = array_sum(array_column($split, 'percent'));
+            // Who gets how much: a band standing in the contract once per member is one
+            // party with the sum of their shares - its usage counts once
+            $shares = [];
+            $share = function (string $role, ?Organization $organization, ?int $contactId, float $percent) use (&$shares) {
+                $key = $organization ? "org-{$organization->id}" : "contact-{$contactId}";
+                $shares[$key] ??= [$role, $organization, $contactId, 0.0];
+                $shares[$key][3] += $percent;
+            };
             foreach ($split as ['party' => $party, 'percent' => $percent]) {
                 if ($percent <= 0) continue;
                 $organization = $party->organization;
                 $role = $organization && $this->coverage->isOwn($organization) ? Item::OWN
                     : ($organization && $organization->type === 'label' ? Item::LABEL : Item::ARTIST);
-                $add($role, $organization, $organization ? null : $party->contact_id, $contract, $track?->id, $release?->id, $group, $base, $percent);
+                $share($role, $organization, $organization ? null : $party->contact_id, $percent);
             }
             if (abs($total - 100) > 0.01) {
                 $warnings['split'][$contract->contract_number ?: $contract->title] = $total;
                 if ($total < 100) {
-                    $add(Item::OWN, $this->coverage->own()->first(), null, $contract, $track?->id, $release?->id, $group, $base, 100 - $total);
+                    $share(Item::OWN, $this->coverage->own()->first(), null, 100 - $total);
                 }
+            }
+            foreach ($shares as [$role, $organization, $contactId, $percent]) {
+                $add($role, $organization, $contactId, $contract, $track?->id, $release?->id, $group, $base, round($percent, 4));
             }
         }
 

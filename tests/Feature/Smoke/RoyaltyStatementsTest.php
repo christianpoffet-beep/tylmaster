@@ -283,6 +283,37 @@ class RoyaltyStatementsTest extends TestCase
         $this->assertSame(['Abrechnung_2023-2025_tar-pond_ENTWURF.pdf', 'Abrechnung_2023-2025_zentrum_ENTWURF.pdf'], $names);
     }
 
+    /** «Vertrag erstellen» lists a band once per member: one credit, its usage once, its share in full */
+    public function test_a_band_with_several_members_in_the_contract_counts_once(): void
+    {
+        $this->contract->parties()->where('organization_id', $this->band->id)->delete();
+        foreach (['Anna', 'Beat', 'Cleo'] as $i => $name) {
+            $member = \App\Models\Contact::create(['first_name' => $name, 'last_name' => 'Muster']);
+            $this->contract->parties()->create(['organization_id' => $this->band->id, 'contact_id' => $member->id, 'share' => 26.67, 'sort_order' => $i + 1]);
+        }
+        $this->contract->update(['rights' => [['label' => 'Streaming & Downloads', 'mode' => 'split', 'splits' => [20, 26.68, 26.66, 26.66], 'category' => 'streaming']]]);
+
+        $statement = $this->statement();
+        $document = app(\App\Services\Royalties\RoyaltyStatementDocument::class);
+        foreach ([false, true] as $final) {
+            if ($final) app(RoyaltyStatementBooker::class)->finalize($statement);
+            ['result' => $result, 'parties' => $parties] = $document->prepare($statement->refresh());
+            $band = $parties->firstWhere('key', "org-{$this->band->id}");
+            $this->assertCount(1, $band->items);
+            $item = $band->items->first();
+            $this->assertSame(200, $item->quantity);
+            $this->assertEqualsWithDelta(60, $item->usage_amount, 0.001);
+            $this->assertEqualsWithDelta(55.2, $item->base_amount, 0.001);
+            $this->assertEqualsWithDelta(80, $item->percent, 0.001);
+            $this->assertEqualsWithDelta(44.16, $band->share, 0.001);
+            $this->assertEquals(39.16, $band->credit);
+
+            $first = str_getcsv(explode("\n", $document->csv($statement, $band, $result))[1], ';', '"', '');
+            $this->assertSame(['80', '29.440000'], [$first[11], $first[12]]);
+        }
+        $this->assertEquals(39.16, (float) RoyaltyLedgerEntry::where('organization_id', $this->band->id)->sum('amount'));
+    }
+
     public function test_the_details_show_where_the_share_comes_from(): void
     {
         $track = Track::where('title', 'Fog')->first();
