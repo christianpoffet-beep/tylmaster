@@ -262,7 +262,7 @@ class RoyaltyStatementsTest extends TestCase
         RoyaltyLedgerEntry::create(['organization_id' => $this->band->id, 'entry_date' => '2025-12-15', 'type' => 'credit', 'amount' => 70, 'description' => 'Früher']);
         $this->own->update(['email' => 'info@label.test', 'phone' => '+41 44 000 00 00']);
         $html = view('admin.royalties.pdf', $document->data($statement, $parties->first(), $result))->render();
-        foreach (['ENTWURF', 'Tar Pond', 'Tar Pond – Coroner', 'Dein Anteil an Streaming &amp; Downloads: 80 %', 'Fog', '44.16',
+        foreach (['ENTWURF', 'Tar Pond', 'Tar Pond – Coroner', '80 %', '55.20', '44.16',
                   'Verrechnung Vorschüsse und Kosten gemäss Vertrag (danach noch offen: CHF 0.00)', '− 5.00',
                   'CHF 70.00', 'CHF 39.16', 'CHF 109.16', 'Wir überweisen Dir den Saldo',
                   'Fragen zur Abrechnung beantworten wir gerne: info@label.test · +41 44 000 00 00'] as $expected) {
@@ -281,6 +281,82 @@ class RoyaltyStatementsTest extends TestCase
         $archive->close();
         @unlink($zip->baseResponse->getFile()->getPathname());
         $this->assertSame(['Abrechnung_2023-2025_tar-pond_ENTWURF.pdf', 'Abrechnung_2023-2025_zentrum_ENTWURF.pdf'], $names);
+    }
+
+    public function test_the_details_show_where_the_share_comes_from(): void
+    {
+        $track = Track::where('title', 'Fog')->first();
+        [$march, $november] = RoyaltyLine::where('track_id', $track->id)->where('period', '<', '2026-01-01')->orderBy('period')->get()->all();
+        $march->update(['country' => 'SWITZERLAND', 'portal' => 'Spotify', 'stream_type' => 'FAM6', 'sales_type' => 'Stream', 'sales_date' => '2024-03-31', 'artist' => '=Tar Pond']);
+        $november->update(['country' => 'GERMANY', 'portal' => 'YouTube', 'sales_type' => 'Stream', 'sales_category' => 'Video']);
+        // From November 2025 an amendment gives the band 50 %
+        $this->contract->update(['end_date' => '2025-10-31']);
+        $amendment = Contract::create(['title' => 'Nachtrag', 'type' => 'label', 'status' => 'active', 'start_date' => '2025-11-01',
+            'rights' => [['label' => 'Streaming & Downloads', 'mode' => 'split', 'splits' => [50, 50], 'category' => 'streaming']]]);
+        $amendment->parties()->create(['organization_id' => $this->own->id, 'share' => 50, 'sort_order' => 0]);
+        $amendment->parties()->create(['organization_id' => $this->band->id, 'share' => 50, 'sort_order' => 1]);
+        $amendment->releases()->attach($track->releases->first());
+
+        $statement = $this->statement();
+        $document = app(\App\Services\Royalties\RoyaltyStatementDocument::class);
+        $rows = fn ($details, $key) => $details[$key]->mapWithKeys(fn ($r) => [$r->name => round($r->amount, 2)])->all();
+
+        // A draft and the final statement tell the same: 40 EUR * 0.92 * 80 % and 20 EUR * 0.92 * 50 %
+        foreach ([false, true] as $final) {
+            if ($final) app(RoyaltyStatementBooker::class)->finalize($statement);
+            ['result' => $result, 'parties' => $parties] = $document->prepare($statement->refresh());
+            $band = $parties->firstWhere('key', "org-{$this->band->id}");
+            $data = $document->data($statement, $band, $result, true);
+            $this->assertEquals(['03.2024' => 29.44, '11.2025' => 9.2], $rows($data['details'], 'month'));
+            $this->assertEquals(['Spotify · FAM6' => 29.44, 'YouTube · ohne Angabe' => 9.2], $rows($data['details'], 'subscription'));
+            $this->assertEquals(['Switzerland' => 29.44, 'Germany' => 9.2], $rows($data['details'], 'country'));
+            $this->assertEquals(['Streams' => 29.44, 'Videos' => 9.2], $rows($data['details'], 'kind'));
+            foreach ($data['details'] as $breakdown) {
+                $this->assertEqualsWithDelta($band->share, $breakdown->sum('amount'), 0.0001);
+            }
+
+            $lines = array_map(fn ($l) => str_getcsv($l, ';', '"', ''), explode("\n", trim(substr($document->csv($statement, $band, $result), 3))));
+            $this->assertCount(3, $lines);
+            $this->assertSame(['31.03.2024', "'=Tar Pond", 'Fog', '', 'Switzerland', 'Spotify', 'FAM6', 'Streams', '100',
+                '40.000000', '36.800000', '80', '29.440000'], array_slice($lines[1], 0, 13));
+            $this->assertSame(['30.11.2025', '50', '9.200000'], [$lines[2][0], $lines[2][11], $lines[2][12]]);
+        }
+
+        // The cover has the totals only, the details follow on request
+        $this->assertStringNotContainsString('Fog', view('admin.royalties.pdf', $document->data($statement, $band, $result))->render());
+        $html = view('admin.royalties.pdf', $data)->render();
+        foreach (['Details zur Nutzung', 'Fog', 'Nach Land', 'Switzerland', 'Spotify · FAM6'] as $expected) {
+            $this->assertStringContainsString($expected, $html);
+        }
+
+        $url = "/admin/royalties/statements/{$statement->id}";
+        $this->actingAs($this->user)->get("{$url}/pdf/org-{$this->band->id}?details=1")->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->get("{$url}/csv/org-{$this->band->id}")->assertOk()->assertDownload('Abrechnung_2023-2025_tar-pond_Details.csv');
+        $this->get("{$url}/csv/org-99999")->assertNotFound();
+        $this->get($url)->assertOk()->assertSee('Details')->assertSee("/csv/org-{$this->band->id}", false);
+        $zip = $this->get("{$url}/pdfs?details=1")->assertOk()->baseResponse->getFile()->getPathname();
+        $archive = new \ZipArchive();
+        $archive->open($zip);
+        $this->assertSame(4, $archive->numFiles);
+        $archive->close();
+        @unlink($zip);
+
+        // Contract dates changed afterwards: no wrong details, the cover still works
+        $amendment->update(['start_date' => '2025-12-01']);
+        $this->get("{$url}/csv/org-{$this->band->id}")->assertRedirect($url)->assertSessionHas('error');
+        $this->get("{$url}/pdf/org-{$this->band->id}")->assertOk();
+    }
+
+    public function test_the_details_go_out_by_mail_on_request(): void
+    {
+        config(['services.brevo.api_key' => 'test-key']);
+        \Illuminate\Support\Facades\Http::fake(['api.brevo.com/*' => \Illuminate\Support\Facades\Http::response(['messageId' => '<m1>'], 201)]);
+        $statement = $this->statement();
+        $this->actingAs($this->user)->post("/admin/royalties/statements/{$statement->id}/mail", [
+            'subject' => 'x', 'body' => 'y', 'send' => ["org-{$this->band->id}" => '1'], 'test' => '1', 'test_address' => 'ich@example.test', 'detailed' => '1',
+        ])->assertSessionHas('success');
+        \Illuminate\Support\Facades\Http::assertSent(fn ($request) => array_column($request['attachment'], 'name')
+            === ['Abrechnung_2023-2025_tar-pond_Details_ENTWURF.pdf', 'Abrechnung_2023-2025_tar-pond_Details_ENTWURF.zip']);
     }
 
     public function test_the_statements_go_out_by_mail_with_their_pdf(): void
