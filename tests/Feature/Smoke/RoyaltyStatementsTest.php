@@ -286,6 +286,24 @@ class RoyaltyStatementsTest extends TestCase
         $this->assertSame(['Abrechnung_2023-2025_tar-pond_ENTWURF.pdf', 'Abrechnung_2023-2025_zentrum_ENTWURF.pdf'], $names);
     }
 
+    public function test_an_advance_dated_after_the_statement_is_pointed_out(): void
+    {
+        $this->contract->advances()->create(['date' => '2026-12-30', 'description' => 'Pressung', 'amount' => 12]);
+        $other = Contract::create(['title' => 'Nicht abgerechnet', 'type' => 'label', 'status' => 'active']);
+        $other->advances()->create(['date' => '2026-12-30', 'description' => 'Anderswo', 'amount' => 7]);
+        $statement = $this->statement();
+        $warning = 'Vorschuss «Pressung» (CHF 12.00, Vertrag Tar Pond – Coroner) vom 30.12.2026 liegt nach dem Datum der Abrechnung (15.12.2026) und wird nicht verrechnet.';
+
+        $this->actingAs($this->user)->get("/admin/royalties/statements/{$statement->id}")->assertOk()
+            ->assertSee($warning)->assertDontSee('Mastering')->assertDontSee('Anderswo');
+
+        // Dated later, the statement recoups both and says nothing
+        $statement->update(['statement_date' => '2026-12-31']);
+        $result = app(\App\Services\Royalties\RoyaltyStatementCalculator::class)->calculate($statement->fresh());
+        $this->assertStringNotContainsString('Vorschuss', implode(' ', $result['warnings']));
+        $this->assertEqualsWithDelta(17, $result['items']->sum('recouped'), 0.001);
+    }
+
     /** Fee, bank rate and distribution on the cover - the same for the draft and the final statement */
     public function test_the_pdf_explains_how_eur_became_chf(): void
     {

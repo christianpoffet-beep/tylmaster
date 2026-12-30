@@ -3,6 +3,7 @@
 namespace App\Services\Royalties;
 
 use App\Models\Contract;
+use App\Models\ContractAdvance;
 use App\Models\Organization;
 use App\Models\Release;
 use App\Models\RoyaltyLine;
@@ -160,7 +161,8 @@ class RoyaltyStatementCalculator
             'usage' => $usage,
             'factor' => $factor,
             'items' => $items->values(),
-            'warnings' => array_merge($this->warnings($warnings, $unassigned, $payments->isEmpty(), $usage), $this->plausibility($payments, $usage, $factor)),
+            'warnings' => array_merge($this->warnings($warnings, $unassigned, $payments->isEmpty(), $usage), $this->plausibility($payments, $usage, $factor),
+                $this->laterAdvances($statement, $items)),
             'unconfirmed' => RoyaltyLine::whereNull('royalty_statement_id')->where('presettled', false)
                 ->whereBetween('period', self::bounds($statement))
                 ->whereHas('import', fn ($q) => $q->whereNull('confirmed_at'))->count(),
@@ -197,6 +199,24 @@ class RoyaltyStatementCalculator
                 $item->recouped = $item->amount * $recoup / $total;
             }
         }
+    }
+
+    /**
+     * Advances of the settled contracts dated after the statement: they wait
+     * for the next one, which is easily missed.
+     *
+     * @return list<string>
+     */
+    private function laterAdvances(RoyaltyStatement $statement, Collection $items): array
+    {
+        $contractIds = $items->whereIn('role', [Item::ARTIST, Item::LABEL])->pluck('contract_id')->filter()->unique();
+        $date = $statement->statement_date;
+
+        return ContractAdvance::with('contract')->whereIn('contract_id', $contractIds)
+            ->whereDate('date', '>', $date->toDateString())->orderBy('date')->orderBy('id')->get()
+            ->map(fn (ContractAdvance $a) => "Vorschuss «{$a->description}» (CHF " . number_format((float) $a->amount, 2, '.', "'")
+                . ", Vertrag {$a->contract->title}) vom {$a->date->format('d.m.Y')} liegt nach dem Datum der Abrechnung ({$date->format('d.m.Y')}) und wird nicht verrechnet.")
+            ->all();
     }
 
     private function contractFor(?Track $track, ?Release $release, Carbon $month, array &$warnings, string $name): ?Contract
