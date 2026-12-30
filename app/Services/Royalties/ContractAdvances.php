@@ -7,6 +7,7 @@ use App\Models\ContractAdvance;
 use App\Models\RoyaltyStatement;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * The advances of the contracts: recorded from their zession, and an overview
@@ -96,7 +97,7 @@ class ContractAdvances
     public function accounts(): Collection
     {
         $recouped = $this->recouped();
-        $contracts = Contract::with(['advances', 'parties.organization', 'parties.contact'])
+        $contracts = Contract::with(['advances', 'parties.organization', 'parties.contact', 'releases.organizations', 'tracks'])
             ->where(fn ($q) => $q->whereHas('advances')
                 ->orWhere(fn ($z) => $z->where('has_zession', true)->where('zession_amount', '>', 0))
                 ->orWhereIn('id', $recouped->pluck('contract_id')->unique()))
@@ -129,6 +130,34 @@ class ContractAdvances
                 'note' => $this->note($contract),
             ];
         })->sortBy([fn ($a, $b) => $b->open <=> $a->open])->values();
+    }
+
+    /**
+     * Accounts matching a search: every word in an artist, product, track or
+     * contract, and an advance opened within the dates.
+     */
+    public function search(Collection $accounts, string $text, ?string $from, ?string $to): Collection
+    {
+        $fold = fn (string $s) => mb_strtolower(Str::ascii($s, 'de'));
+        $words = preg_split('/\s+/', $fold(trim($text)), -1, PREG_SPLIT_NO_EMPTY);
+
+        return $accounts->filter(function ($account) use ($words, $from, $to, $fold) {
+            if ($from || $to) {
+                $opened = $account->movements->contains(fn ($m) => $m->type !== 'recouped'
+                    && (!$from || $m->date >= $from) && (!$to || $m->date <= $to));
+                if (!$opened) return false;
+            }
+            if (!$words) return true;
+
+            $contract = $account->contract;
+            $haystack = $fold(collect([$contract->title, $contract->contract_number])
+                ->concat($contract->parties->flatMap(fn ($p) => [...($p->organization?->names ?? []), $p->contact?->full_name]))
+                ->concat($contract->releases->flatMap(fn ($r) => [$r->title, $r->main_artist_display]))
+                ->concat($contract->tracks->pluck('title'))
+                ->filter()->join(' | '));
+
+            return collect($words)->every(fn ($word) => str_contains($haystack, $word));
+        })->values();
     }
 
     /** Why (part of) a contract's advances will not be recouped as things stand */

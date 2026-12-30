@@ -137,6 +137,27 @@ class ContractAdvancesTest extends TestCase
         $this->assertSame(['Zession'], ContractAdvance::where('from_zession', true)->pluck('description')->all());
     }
 
+    public function test_the_overview_is_searched_by_artist_product_and_dates(): void
+    {
+        $make = function (string $title, Organization $band, string $product, string $date) {
+            $contract = Contract::create(['title' => $title, 'type' => 'label', 'status' => 'active']);
+            $contract->parties()->create(['organization_id' => $band->id, 'share' => 100, 'sort_order' => 0]);
+            $contract->releases()->attach(\App\Models\Release::create(['title' => $product]));
+            $contract->advances()->create(['date' => $date, 'description' => 'Vorschuss', 'amount' => 100]);
+        };
+        $make('Vertrag A', $this->band, 'Coroner', '2026-03-31');
+        $make('Vertrag B', Organization::create(['type' => 'band', 'names' => ['Jürg Müller']]), 'Jarls', '2026-04-01');
+
+        $search = fn (array $query) => $this->actingAs($this->user)->get('/admin/royalties/advances?' . http_build_query($query))->assertOk();
+        $search(['q' => 'tar pond'])->assertSee('Vertrag A')->assertDontSee('Vertrag B');
+        $search(['q' => 'JÜRG jarls'])->assertSee('Vertrag B')->assertDontSee('Vertrag A')->assertSee('Produkte: Jarls');
+        $search(['q' => 'tar jarls'])->assertSee('Nichts gefunden');
+        $search(['to' => '2026-03-31'])->assertSee('Vertrag A')->assertDontSee('Vertrag B')->assertSee('CHF 100.00');
+        $search(['from' => '2026-04-01', 'to' => '2026-04-01'])->assertSee('Vertrag B')->assertDontSee('Vertrag A');
+        $search(['q' => 'jarls', 'filter' => 'open'])->assertSee('Vertrag B')->assertSee('q=jarls', false);
+        $search(['from' => 'unsinn'])->assertSee('Vertrag A')->assertSee('Vertrag B');
+    }
+
     public function test_the_overview_keeps_an_account_per_contract(): void
     {
         $contract = Contract::create(['title' => 'Coroner', 'type' => 'label', 'status' => 'active', 'has_zession' => true, 'zession_amount' => 300, 'zession_currency' => 'CHF']);

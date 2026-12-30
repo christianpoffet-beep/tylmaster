@@ -18,10 +18,30 @@
     <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">Alle Vorschüsse und Zessionen aus den Verträgen: wann eröffnet, in welcher Abrechnung verrechnet und was noch offen ist. Entwürfe von Abrechnungen zählen erst, wenn sie abgeschlossen sind.</p>
 </div>
 
+<form method="GET" action="{{ route('admin.royalties.advances') }}" class="{{ $card }} p-4 mb-6 flex flex-wrap items-end gap-3">
+    @if($filter !== 'all') <input type="hidden" name="filter" value="{{ $filter }}"> @endif
+    <div class="flex-1 min-w-0">
+        <label for="q" class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Künstler:in, Produkt oder Vertrag</label>
+        <input type="search" name="q" id="q" value="{{ $search['q'] ?? '' }}" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 text-sm focus:border-blue-500 focus:ring-blue-500">
+    </div>
+    <div>
+        <label for="from" class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Eröffnet von</label>
+        <input type="date" name="from" id="from" value="{{ $search['from'] ?? '' }}" class="rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 text-sm focus:border-blue-500 focus:ring-blue-500">
+    </div>
+    <div>
+        <label for="to" class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">bis</label>
+        <input type="date" name="to" id="to" value="{{ $search['to'] ?? '' }}" class="rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 text-sm focus:border-blue-500 focus:ring-blue-500">
+    </div>
+    <button type="submit" class="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700">Suchen</button>
+    @if($search)
+        <a href="{{ route('admin.royalties.advances', $filter === 'all' ? [] : ['filter' => $filter]) }}" class="py-2 text-sm text-gray-500 dark:text-gray-400 hover:underline">Zurücksetzen</a>
+    @endif
+</form>
+
 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
     @foreach(['Eröffnet' => $all->sum('advanced'), 'Verrechnet' => $all->sum('recouped'), 'Noch offen' => $all->sum('open')] as $label => $value)
         <div class="{{ $card }} p-4">
-            <p class="text-xs text-gray-500 dark:text-gray-400">{{ $label }}</p>
+            <p class="text-xs text-gray-500 dark:text-gray-400">{{ $label }}{{ $search ? ' (Suchergebnis)' : '' }}</p>
             <p class="text-lg font-semibold text-gray-900 dark:text-gray-100 tabular-nums">CHF {{ $chf($value) }}</p>
         </div>
     @endforeach
@@ -29,7 +49,7 @@
 
 <div class="flex flex-wrap gap-2 mb-4">
     @foreach($filters as $key => [$label, $list])
-        <a href="{{ route('admin.royalties.advances', $key === 'all' ? [] : ['filter' => $key]) }}"
+        <a href="{{ route('admin.royalties.advances', $search + ($key === 'all' ? [] : ['filter' => $key])) }}"
            class="px-3 py-1.5 text-xs rounded-lg border {{ $filter === $key ? 'bg-blue-600 border-blue-600 text-white' : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700' }}">{{ $label }} ({{ $list->count() }})</a>
     @endforeach
 </div>
@@ -43,6 +63,9 @@
                 <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
                     {{ collect([$contract->contract_number, $contract->parties->map(fn ($p) => $p->organization?->primary_name ?? $p->contact?->full_name)->filter()->unique()->join(', ')])->filter()->join(' · ') }}
                 </p>
+                @if($contract->releases->isNotEmpty())
+                    <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Produkte: {{ $contract->releases->pluck('title')->join(', ') }}</p>
+                @endif
             </div>
             <div class="text-sm tabular-nums whitespace-nowrap {{ $account->open >= 0.005 ? 'font-medium text-gray-900 dark:text-gray-100' : 'text-gray-500 dark:text-gray-400' }}">
                 {{ $account->open >= 0.005 ? 'offen CHF ' . $chf($account->open) : ($account->recouped >= 0.005 ? 'vollständig verrechnet' : 'nichts offen') }}
@@ -90,6 +113,6 @@
         @endif
     </div>
 @empty
-    <div class="{{ $card }} px-5 py-6 text-sm text-gray-500 dark:text-gray-400">{{ $filter === 'all' ? 'Noch keine Vorschüsse oder Zessionen in den Verträgen.' : 'Keine in dieser Auswahl.' }}</div>
+    <div class="{{ $card }} px-5 py-6 text-sm text-gray-500 dark:text-gray-400">{{ $search ? 'Nichts gefunden.' : ($filter === 'all' ? 'Noch keine Vorschüsse oder Zessionen in den Verträgen.' : 'Keine in dieser Auswahl.') }}</div>
 @endforelse
 @endsection
