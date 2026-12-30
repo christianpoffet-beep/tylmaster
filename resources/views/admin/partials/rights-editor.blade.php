@@ -126,7 +126,8 @@
 function rightsEditor() {
     const PRESETS = {
         publishing: { labels: ['Urheber', 'Verlag'], rights: [
-            { label: 'Urheberrechte (Aufführungs- und mechanische Rechte)', mode: 'custom', custom_text: 'gemäss Verteilung der Verwertungsgesellschaft (SUISA)' },
+            { label: 'Mechanische Rechte', mode: 'split', split_a: 50, split_b: 50 },
+            { label: 'Aufführungsrechte', mode: 'custom', custom_text: 'gemäss Verteilung der Verwertungsgesellschaft (SUISA)' },
             { label: 'Synchronisationsrechte', mode: 'split', split_a: 50, split_b: 50 },
             { label: 'Druckrechte (Print)', mode: 'split', split_a: 50, split_b: 50 },
             { label: 'Sonstige Einnahmen', mode: 'split', split_a: 50, split_b: 50 },
