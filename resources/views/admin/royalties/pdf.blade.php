@@ -86,43 +86,26 @@
     Wechselkurs, Gebühren und Abzüge tragen damit alle gleichermassen. Dein Anteil richtet sich nach dem Vertrag des jeweiligen Produkts.
 </p>
 
-@foreach($contracts as $group)
-    <h2>
-        @if($group->contract)
-            {{ $group->contract->title }}
-        @else
-            Ohne Vertrag
-        @endif
-    </h2>
-    <div class="contract-note">
-        @if($group->contract)
-            {{ $group->contract->contract_number ? 'Vertrag ' . $group->contract->contract_number . ' · ' : '' }}Dein Anteil an Streaming &amp; Downloads: {{ $pct($group->percent) }}
-        @else
-            Vertrieb für das Label: 100 % der Erlöse
-        @endif
-    </div>
-    <table class="lines">
-        <thead>
+<table class="lines">
+    <thead>
+        <tr>
+            <th>Vertrag</th>
+            <th>Nutzungen</th>
+            <th>Erlös CHF</th>
+            <th>Dein Anteil</th>
+            <th>Anteil CHF</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach($contracts as $group)
             <tr>
-                <th>Track / Produkt</th>
-                <th>Nutzungen</th>
-                <th>Nutzung EUR</th>
-                <th>Erlös CHF</th>
-                <th>Anteil CHF</th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach($group->items as $item)
-                <tr>
-                    <td>{{ $item->track?->display_title ?? ($item->release ? $item->release->title . ' (Album-Download)' : '—') }}</td>
-                    <td class="num">{{ $int($item->quantity) }}</td>
-                    <td class="num">{{ $chf($item->usage_amount) }}</td>
-                    <td class="num">{{ $chf($item->base_amount) }}</td>
-                    <td class="num">{{ $chf($item->amount) }}</td>
-                </tr>
-            @endforeach
-            <tr class="sum">
-                <td colspan="4">Anteil</td>
+                <td>
+                    {{ $group->contract?->title ?? 'Vertrieb für das Label (ohne Vertrag)' }}
+                    @if($group->contract?->contract_number)<div class="contract-note">Vertrag {{ $group->contract->contract_number }}</div>@endif
+                </td>
+                <td class="num">{{ $int($group->items->sum('quantity')) }}</td>
+                <td class="num">{{ $chf($group->items->sum('base_amount')) }}</td>
+                <td class="num">{{ $pct($group->percent) }}</td>
                 <td class="num">{{ $chf($group->share) }}</td>
             </tr>
             @if($group->recouped > 0.004)
@@ -131,9 +114,13 @@
                     <td class="num">− {{ $chf($group->recouped) }}</td>
                 </tr>
             @endif
-        </tbody>
-    </table>
-@endforeach
+        @endforeach
+        <tr class="sum">
+            <td colspan="4">Gutschrift aus dieser Abrechnung</td>
+            <td class="num">{{ $chf($party->credit) }}</td>
+        </tr>
+    </tbody>
+</table>
 
 <table class="summary">
     <tr><td>Saldo vor dieser Abrechnung</td><td class="num">CHF {{ $chf($balanceBefore) }}</td></tr>
@@ -150,5 +137,88 @@
 </p>
 <p style="margin-top: 14pt">Fragen zur Abrechnung beantworten wir gerne{{ $contactLine ? ': ' . $contactLine : '.' }}</p>
 <p class="muted">Erstellt am {{ $generatedAt->format('d.m.Y') }}.</p>
+@if($details !== null)
+    <div style="page-break-before: always"></div>
+    <h1>Details zur Nutzung</h1>
+    <p class="subtitle">{{ $party->name }} · {{ $period }}</p>
+    <p>
+        Woraus sich Dein Anteil von CHF {{ $chf($party->share) }} zusammensetzt{{ $party->recouped > 0.004 ? ', vor der Verrechnung von Vorschüssen' : '' }}.
+        Rebeat meldet die Nutzung pro Monat; Dienste und Abotypen stehen da, wie Rebeat sie nennt.
+        Kleine Abweichungen in den Summen kommen vom Runden. Jede einzelne Meldung (Monat, Track, Land, Dienst, Abotyp, Betrag) steht in der CSV-Liste zu dieser Abrechnung.
+    </p>
+
+    @foreach($contracts as $group)
+        <h2>
+            @if($group->contract)
+                {{ $group->contract->title }}
+            @else
+                Ohne Vertrag
+            @endif
+        </h2>
+        <div class="contract-note">
+            @if($group->contract)
+                {{ $group->contract->contract_number ? 'Vertrag ' . $group->contract->contract_number . ' · ' : '' }}Dein Anteil an Streaming &amp; Downloads: {{ $pct($group->percent) }}
+            @else
+                Vertrieb für das Label: 100 % der Erlöse
+            @endif
+        </div>
+        <table class="lines">
+            <thead>
+                <tr>
+                    <th>Track / Produkt</th>
+                    <th>Nutzungen</th>
+                    <th>Nutzung EUR</th>
+                    <th>Erlös CHF</th>
+                    <th>Anteil CHF</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach($group->items as $item)
+                    <tr>
+                        <td>{{ $item->track?->display_title ?? ($item->release ? $item->release->title . ' (Album-Download)' : '—') }}</td>
+                        <td class="num">{{ $int($item->quantity) }}</td>
+                        <td class="num">{{ $chf($item->usage_amount) }}</td>
+                        <td class="num">{{ $chf($item->base_amount) }}</td>
+                        <td class="num">{{ $chf($item->amount) }}</td>
+                    </tr>
+                @endforeach
+                <tr class="sum">
+                    <td colspan="4">Anteil</td>
+                    <td class="num">{{ $chf($group->share) }}</td>
+                </tr>
+            </tbody>
+        </table>
+    @endforeach
+
+    @foreach(\App\Services\Royalties\RoyaltyStatementDetails::BREAKDOWNS as $key => $label)
+        <h2>Nach {{ $label }}</h2>
+        <table class="lines">
+            <thead>
+                <tr>
+                    <th>{{ $label }}</th>
+                    <th>Nutzungen</th>
+                    <th>Nutzung EUR</th>
+                    <th>Anteil CHF</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach($details[$key] as $row)
+                    <tr>
+                        <td>{{ $row->name }}</td>
+                        <td class="num">{{ $int($row->quantity) }}</td>
+                        <td class="num">{{ $chf($row->usage) }}</td>
+                        <td class="num">{{ $chf($row->amount) }}</td>
+                    </tr>
+                @endforeach
+                <tr class="sum">
+                    <td>Total</td>
+                    <td class="num">{{ $int($details[$key]->sum('quantity')) }}</td>
+                    <td class="num">{{ $chf($details[$key]->sum('usage')) }}</td>
+                    <td class="num">{{ $chf($details[$key]->sum('amount')) }}</td>
+                </tr>
+            </tbody>
+        </table>
+    @endforeach
+@endif
 </body>
 </html>

@@ -66,7 +66,7 @@ class RoyaltyStatementMailer
      * @param array<string, string> $recipients party key => address
      * @return array{sent: int, failed: int, errors: list<string>}
      */
-    public function send(RoyaltyStatement $statement, array $recipients, string $subject, string $body, ?string $testAddress = null): array
+    public function send(RoyaltyStatement $statement, array $recipients, string $subject, string $body, ?string $testAddress = null, bool $detailed = false): array
     {
         if (!$this->brevo->isConfigured()) {
             throw new RoyaltyStatementException('Der Mailversand (Brevo) ist nicht eingerichtet: BREVO_API_KEY fehlt in der .env.');
@@ -90,6 +90,15 @@ class RoyaltyStatementMailer
                 continue;
             }
 
+            // Before anything goes out: a party whose details do not add up is reported, the others still get theirs
+            try {
+                $attachments = $this->attachments($statement, $party, $result, $detailed);
+            } catch (RoyaltyStatementException $e) {
+                $failed++;
+                $errors[] = $e->getMessage();
+                continue;
+            }
+
             $data = $this->document->data($statement, $party, $result);
             $values = $this->values($statement, $party, $data);
             $mailSubject = ($testAddress ? "[Probe für {$party->name}] " : '') . strtr($subject, $values);
@@ -100,7 +109,7 @@ class RoyaltyStatementMailer
                 toName: $testAddress ? $to : $party->name,
                 subject: $mailSubject,
                 htmlContent: $html,
-                attachments: [['name' => $this->document->fileName($statement, $party), 'content' => $this->document->pdf($statement, $party, $result, $data)->output()]],
+                attachments: $attachments,
             );
 
             RoyaltyStatementMail::create([
@@ -122,6 +131,24 @@ class RoyaltyStatementMailer
         }
 
         return ['sent' => $sent, 'failed' => $failed, 'errors' => $errors];
+    }
+
+    /** The PDF; detailed, also every line of usage as CSV (zipped, it can have some megabytes) */
+    private function attachments(RoyaltyStatement $statement, object $party, array $result, bool $detailed): array
+    {
+        $attachments = [['name' => $this->document->fileName($statement, $party, $detailed),
+            'content' => $this->document->pdf($statement, $party, $result, $detailed)->output()]];
+        if ($detailed) {
+            $path = tempnam(sys_get_temp_dir(), 'details');
+            $zip = new \ZipArchive();
+            $zip->open($path, \ZipArchive::OVERWRITE);
+            $zip->addFromString($this->document->fileName($statement, $party, true, 'csv'), $this->document->csv($statement, $party, $result));
+            $zip->close();
+            $attachments[] = ['name' => $this->document->fileName($statement, $party, true, 'zip'), 'content' => file_get_contents($path)];
+            @unlink($path);
+        }
+
+        return $attachments;
     }
 
     private function values(RoyaltyStatement $statement, object $party, array $data): array

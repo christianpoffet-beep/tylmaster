@@ -194,16 +194,22 @@ class RoyaltyStatementCalculator
             ? $track->contracts->concat($track->releases->flatMap->contracts)
             : $release->contracts->concat($release->tracks->flatMap->contracts);
 
-        $valid = $candidates->unique('id')
-            ->filter(fn (Contract $c) => $c->coversRecordings() && $c->settlesBetween($month, $month->copy()->endOfMonth()) && $c->splitFor('streaming') !== null)
-            ->sortBy(fn (Contract $c) => [$c->type === 'label' ? 0 : 1, -($c->start_date?->timestamp ?? 0), -$c->id])
-            ->values();
+        $valid = self::validContracts($candidates, $month);
 
         if ($valid->count() > 1) {
             $warnings['several'][$name] = $valid->first()->contract_number ?: $valid->first()->title;
         }
 
         return $valid->first();
+    }
+
+    /** The contracts that may settle a month, the one that does first: a label deal, else the newest */
+    public static function validContracts(Collection $contracts, Carbon $month): Collection
+    {
+        return $contracts->unique('id')
+            ->filter(fn (Contract $c) => $c->coversRecordings() && $c->settlesBetween($month, $month->copy()->endOfMonth()) && $c->splitFor('streaming') !== null)
+            ->sortBy(fn (Contract $c) => [$c->type === 'label' ? 0 : 1, -($c->start_date?->timestamp ?? 0), -$c->id])
+            ->values();
     }
 
     /** The label of another label's track or product (not one of the own labels) */

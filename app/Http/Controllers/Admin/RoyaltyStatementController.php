@@ -117,6 +117,7 @@ class RoyaltyStatementController extends Controller
             'email' => 'nullable|array',
             'email.*' => 'nullable|string|max:255',
             'test' => 'nullable|boolean',
+            'detailed' => 'nullable|boolean',
             'test_address' => 'nullable|required_if:test,1|email|max:255',
         ], [
             'test_address.required_if' => 'Bitte die Adresse für den Probeversand angeben.',
@@ -129,7 +130,7 @@ class RoyaltyStatementController extends Controller
 
         @set_time_limit(600);
         try {
-            $result = $mailer->send($royaltyStatement, $recipients, $data['subject'], $data['body'], $request->boolean('test') ? $data['test_address'] : null);
+            $result = $mailer->send($royaltyStatement, $recipients, $data['subject'], $data['body'], $request->boolean('test') ? $data['test_address'] : null, $request->boolean('detailed'));
         } catch (\App\Services\Royalties\RoyaltyStatementException $e) {
             return back()->withInput()->with('error', $e->getMessage());
         }
@@ -169,24 +170,55 @@ class RoyaltyStatementController extends Controller
         return back()->with('success', 'Gespeichert.');
     }
 
-    /** The statement of one party (org-ID or contact-ID) as PDF */
-    public function pdf(RoyaltyStatement $royaltyStatement, string $party, \App\Services\Royalties\RoyaltyStatementDocument $document)
+    /** The statement of one party (org-ID or contact-ID) as PDF; ?details=1 with the usage behind it */
+    public function pdf(Request $request, RoyaltyStatement $royaltyStatement, string $party, \App\Services\Royalties\RoyaltyStatementDocument $document)
     {
         @set_time_limit(120);
         ['result' => $result, 'parties' => $parties] = $document->prepare($royaltyStatement->load('accounting'));
         $match = $parties->firstWhere('key', $party) ?? abort(404);
 
-        return $document->pdf($royaltyStatement, $match, $result)->stream($document->fileName($royaltyStatement, $match));
+        $detailed = $request->boolean('details');
+        @ini_set('memory_limit', '512M');
+
+        try {
+            return $document->pdf($royaltyStatement, $match, $result, $detailed)->stream($document->fileName($royaltyStatement, $match, $detailed));
+        } catch (RoyaltyStatementException $e) {
+            return redirect()->route('admin.royalties.statements.show', $royaltyStatement)->with('error', $e->getMessage());
+        }
+    }
+
+    /** Every reported line behind the share of one party */
+    public function csv(RoyaltyStatement $royaltyStatement, string $party, \App\Services\Royalties\RoyaltyStatementDocument $document)
+    {
+        @set_time_limit(120);
+        ['result' => $result, 'parties' => $parties] = $document->prepare($royaltyStatement->load('accounting'));
+        $match = $parties->firstWhere('key', $party) ?? abort(404);
+
+        try {
+            $csv = $document->csv($royaltyStatement, $match, $result);
+        } catch (RoyaltyStatementException $e) {
+            return redirect()->route('admin.royalties.statements.show', $royaltyStatement)->with('error', $e->getMessage());
+        }
+
+        return response($csv, 200, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="' . $document->fileName($royaltyStatement, $match, true, 'csv') . '"',
+        ]);
     }
 
     /** All statements of the parties in one ZIP */
-    public function pdfs(RoyaltyStatement $royaltyStatement, \App\Services\Royalties\RoyaltyStatementDocument $document)
+    public function pdfs(Request $request, RoyaltyStatement $royaltyStatement, \App\Services\Royalties\RoyaltyStatementDocument $document)
     {
         @set_time_limit(300);
         @ini_set('memory_limit', '512M');
-        $path = $document->zip($royaltyStatement->load('accounting'));
+        $detailed = $request->boolean('details');
+        try {
+            $path = $document->zip($royaltyStatement->load('accounting'), $detailed);
+        } catch (RoyaltyStatementException $e) {
+            return back()->with('error', $e->getMessage());
+        }
         $name = 'Abrechnungen_' . $royaltyStatement->period_from->format('Y') . '-' . $royaltyStatement->period_to->format('Y')
-            . ($royaltyStatement->is_final ? '' : '_ENTWURF') . '.zip';
+            . ($detailed ? '_Details' : '') . ($royaltyStatement->is_final ? '' : '_ENTWURF') . '.zip';
 
         return response()->download($path, $name)->deleteFileAfterSend();
     }

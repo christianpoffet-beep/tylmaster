@@ -66,6 +66,11 @@
             <textarea name="body" id="mail-body" rows="10" required maxlength="5000" class="w-full font-mono {{ $mailInput }}">{{ old('body', $mailTemplate['body']) }}</textarea>
         </div>
 
+        <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+            <input type="checkbox" name="detailed" value="1" @checked(old('detailed')) class="rounded border-gray-300 dark:border-gray-600 text-blue-600 focus:ring-blue-500">
+            Mit detaillierter Abrechnung (Tracks, Monate, Dienste, Abotypen, Länder) und CSV-Liste aller Meldungen
+        </label>
+
         <div class="flex flex-wrap items-center gap-3">
             <label class="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
                 <input type="checkbox" name="test" value="1" x-model="test" @disabled(!$final) @checked(old('test', !$final))

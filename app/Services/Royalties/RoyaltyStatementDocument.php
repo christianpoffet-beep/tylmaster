@@ -12,8 +12,10 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
 /**
- * The statement a party receives as PDF: its share per contract and track,
- * the advances recouped, the credit and its balance before and after.
+ * The statement a party receives as PDF: a cover page with the totals per
+ * contract, the advances recouped, the credit and its balance before and
+ * after. On request with the details behind it: tracks, months, services,
+ * subscriptions and countries - and every reported line as CSV.
  * A draft can be printed too (marked as such), to check it before it counts.
  */
 class RoyaltyStatementDocument
@@ -21,6 +23,7 @@ class RoyaltyStatementDocument
     public function __construct(
         private RoyaltyStatementCalculator $calculator,
         private AnnualReportExport $letterhead,
+        private RoyaltyStatementDetails $details,
     ) {
     }
 
@@ -48,36 +51,44 @@ class RoyaltyStatementDocument
         return ['result' => $result, 'parties' => $parties];
     }
 
-    public function pdf(RoyaltyStatement $statement, object $party, array $result, ?array $data = null): \Barryvdh\DomPDF\PDF
+    public function pdf(RoyaltyStatement $statement, object $party, array $result, bool $detailed = false): \Barryvdh\DomPDF\PDF
     {
-        return Pdf::loadView('admin.royalties.pdf', $data ?? $this->data($statement, $party, $result))->setPaper('A4', 'portrait');
+        return Pdf::loadView('admin.royalties.pdf', $this->data($statement, $party, $result, $detailed))->setPaper('A4', 'portrait');
     }
 
-    /** All documents of a statement in one ZIP; returns the path of a temporary file */
-    public function zip(RoyaltyStatement $statement): string
+    public function csv(RoyaltyStatement $statement, object $party, array $result): string
+    {
+        return $this->details->csv($statement, $party, $result);
+    }
+
+    /** All documents of a statement in one ZIP (detailed: with the CSV lists); returns the path of a temporary file */
+    public function zip(RoyaltyStatement $statement, bool $detailed = false): string
     {
         ['result' => $result, 'parties' => $parties] = $this->prepare($statement);
         $path = tempnam(sys_get_temp_dir(), 'abrechnung') . '.zip';
         $zip = new \ZipArchive();
         $zip->open($path, \ZipArchive::CREATE | \ZipArchive::OVERWRITE);
         foreach ($parties as $party) {
-            $zip->addFromString($this->fileName($statement, $party), $this->pdf($statement, $party, $result)->output());
+            $zip->addFromString($this->fileName($statement, $party, $detailed), $this->pdf($statement, $party, $result, $detailed)->output());
+            if ($detailed) {
+                $zip->addFromString($this->fileName($statement, $party, true, 'csv'), $this->csv($statement, $party, $result));
+            }
         }
         $zip->close();
 
         return $path;
     }
 
-    public function fileName(RoyaltyStatement $statement, object $party): string
+    public function fileName(RoyaltyStatement $statement, object $party, bool $detailed = false, string $extension = 'pdf'): string
     {
         $name = Str::slug(Str::ascii($party->name, 'de')) ?: 'partei';
 
         return 'Abrechnung_' . $statement->period_from->format('Y') . '-' . $statement->period_to->format('Y') . '_' . $name
-            . ($statement->is_final ? '' : '_ENTWURF') . '.pdf';
+            . ($detailed ? '_Details' : '') . ($statement->is_final ? '' : '_ENTWURF') . '.' . $extension;
     }
 
     /** What the PDF shows (public for the tests that read it as HTML) */
-    public function data(RoyaltyStatement $statement, object $party, array $result): array
+    public function data(RoyaltyStatement $statement, object $party, array $result, bool $detailed = false): array
     {
         $accounting = $statement->accounting;
         $logos = $accounting ? $this->letterhead->logos($accounting) : [];
@@ -114,6 +125,7 @@ class RoyaltyStatementDocument
             'recipientLines' => $this->recipientLines($party),
             'logoFile' => $this->letterhead->printLogo($logo['file'] ?? null),
             'minimum' => (float) config('royalties.payout_minimum', 100),
+            'details' => $detailed ? $this->details->breakdowns($statement, $party, $result) : null,
             'generatedAt' => now('Europe/Zurich'),
         ];
     }

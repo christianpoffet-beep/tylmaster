@@ -230,10 +230,13 @@
     <div class="px-5 py-3 border-b border-gray-200 dark:border-gray-700 flex flex-wrap items-center justify-between gap-2">
         <div>
             <h3 class="text-sm font-medium text-gray-900 dark:text-gray-100">Anteile pro Partei</h3>
-            <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Anklicken für die Tracks und Produkte dahinter. «PDF» zeigt die Abrechnung, wie die Partei sie erhält{{ $final ? '' : ' (als Entwurf markiert)' }}.</p>
+            <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Anklicken für die Tracks und Produkte dahinter. «PDF» ist das Deckblatt mit den Totalbeträgen{{ $final ? '' : ' (als Entwurf markiert)' }}, «Details» zeigt zusätzlich Tracks, Monate, Dienste, Abotypen und Länder, «CSV» jede einzelne Meldung.</p>
         </div>
         @if($credited->isNotEmpty())
-            <a href="{{ route('admin.royalties.statements.pdfs', $statement) }}" class="px-3 py-1.5 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 text-xs rounded-lg border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600">Alle PDFs (ZIP)</a>
+            <div class="flex flex-wrap gap-2">
+                <a href="{{ route('admin.royalties.statements.pdfs', $statement) }}" class="px-3 py-1.5 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 text-xs rounded-lg border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600">Alle PDFs (ZIP)</a>
+                <a href="{{ route('admin.royalties.statements.pdfs', [$statement, 'details' => 1]) }}" class="px-3 py-1.5 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 text-xs rounded-lg border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600">Alle mit Details und CSV (ZIP)</a>
+            </div>
         @endif
     </div>
     @if($parties->isEmpty())
@@ -252,8 +255,13 @@
                         @endif
                         @if(in_array($party->role, [Item::ARTIST, Item::LABEL], true))
                             <span class="tabular-nums font-medium text-gray-900 dark:text-gray-100 w-36 text-right">Gutschrift CHF {{ $chf($party->credit) }}</span>
-                            <a href="{{ route('admin.royalties.statements.pdf', [$statement, $party->organization ? 'org-' . $party->organization->id : 'contact-' . $party->contact?->id]) }}"
+                            @php $partyKey = $party->organization ? 'org-' . $party->organization->id : 'contact-' . $party->contact?->id; @endphp
+                            <a href="{{ route('admin.royalties.statements.pdf', [$statement, $partyKey]) }}"
                                target="_blank" class="text-xs text-blue-600 dark:text-blue-400 hover:underline" onclick="event.stopPropagation()">PDF</a>
+                            <a href="{{ route('admin.royalties.statements.pdf', [$statement, $partyKey, 'details' => 1]) }}"
+                               target="_blank" class="text-xs text-blue-600 dark:text-blue-400 hover:underline" onclick="event.stopPropagation()">Details</a>
+                            <a href="{{ route('admin.royalties.statements.csv', [$statement, $partyKey]) }}"
+                               class="text-xs text-blue-600 dark:text-blue-400 hover:underline" onclick="event.stopPropagation()">CSV</a>
                         @else
                             <span class="w-36"></span>
                         @endif
