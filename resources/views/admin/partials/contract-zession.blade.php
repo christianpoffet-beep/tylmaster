@@ -26,7 +26,7 @@
         <span class="text-sm font-medium text-gray-700 dark:text-gray-300">Zession (Vorschusszahlung)</span>
     </div>
     <div x-show="hasZession" x-transition class="space-y-3 ml-12">
-        <p class="text-xs text-gray-500 dark:text-gray-400">Vorschuss, der mit künftigen Einnahmen verrechnet wird.</p>
+        <p class="text-xs text-gray-500 dark:text-gray-400">Vorschuss, der mit künftigen Einnahmen verrechnet wird. Ist der Vertrag aktiv, wird ein Betrag in CHF automatisch als Vorschuss erfasst, mit dem Startdatum des Vertrags; EUR und USD bitte beim Vertrag von Hand in CHF erfassen.</p>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
                 <label for="{{ $id('zession_amount') }}" class="block text-xs text-gray-500 dark:text-gray-400 mb-1">Betrag</label>

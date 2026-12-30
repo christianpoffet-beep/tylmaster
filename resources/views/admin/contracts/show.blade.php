@@ -172,12 +172,12 @@
 
             {{-- Recouped from the artists' shares of this contract in the statements --}}
             @php $advanceTotal = $contract->advances->sum('amount'); @endphp
-            <div class="mt-4 pt-4 border-t border-gray-200 dark:border-gray-700" x-data="{ adding: false }">
+            <div class="mt-4 pt-4 border-t border-gray-200 dark:border-gray-700" x-data="{ adding: false, editing: null }">
                 <div class="flex items-center justify-between mb-1">
                     <h3 class="text-sm font-semibold text-gray-700 dark:text-gray-300">Vorschüsse & verrechenbare Kosten</h3>
                     <button type="button" @click="adding = !adding" class="text-xs text-blue-600 dark:text-blue-400 hover:underline">+ erfassen</button>
                 </div>
-                <p class="text-xs text-gray-400 mb-2">Was das Label für die Künstler:innen dieses Vertrags bezahlt hat (Mastering, Pressung, Geldvorschuss). Die Abrechnungen verrechnen es mit ihren Anteilen aus diesem Vertrag, bevor etwas gutgeschrieben wird.</p>
+                <p class="text-xs text-gray-400 mb-2">Was das Label für die Künstler:innen dieses Vertrags bezahlt hat (Mastering, Pressung, Geldvorschuss). Eine Zession in CHF kommt automatisch dazu, sobald der Vertrag aktiv ist. Die Abrechnungen verrechnen es mit ihren Anteilen aus diesem Vertrag, bevor etwas gutgeschrieben wird.</p>
                 @if($contract->advances->isNotEmpty())
                     <table class="w-full text-sm">
                         <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
@@ -186,10 +186,22 @@
                                     <td class="py-1.5 pr-3 text-gray-500 dark:text-gray-400 whitespace-nowrap">{{ $advance->date->format('d.m.Y') }}</td>
                                     <td class="py-1.5 pr-3 text-gray-900 dark:text-gray-100">{{ $advance->description }}</td>
                                     <td class="py-1.5 pr-3 text-right tabular-nums text-gray-900 dark:text-gray-100 whitespace-nowrap">{{ $advance->currency }} {{ number_format((float) $advance->amount, 2, '.', "'") }}</td>
-                                    <td class="py-1.5 text-right">
-                                        <form method="POST" action="{{ route('admin.contracts.advances.destroy', $advance) }}" onsubmit="return confirm('Diesen Eintrag löschen?')">
+                                    <td class="py-1.5 text-right whitespace-nowrap">
+                                        <button type="button" @click="editing = editing === {{ $advance->id }} ? null : {{ $advance->id }}" class="text-xs text-blue-600 dark:text-blue-400 hover:underline mr-2">ändern</button>
+                                        <form class="inline" method="POST" action="{{ route('admin.contracts.advances.destroy', $advance) }}" onsubmit="return confirm('Diesen Eintrag löschen?')">
                                             @csrf @method('DELETE')
                                             <button type="submit" class="text-xs text-red-600 dark:text-red-400 hover:underline">löschen</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                                <tr x-show="editing === {{ $advance->id }}" x-cloak>
+                                    <td colspan="4" class="py-2">
+                                        <form method="POST" action="{{ route('admin.contracts.advances.update', $advance) }}" class="grid grid-cols-1 sm:grid-cols-[9rem_1fr_8rem_auto] gap-2 items-start">
+                                            @csrf @method('PUT')
+                                            <input type="date" name="date" value="{{ $advance->date->format('Y-m-d') }}" required class="rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 text-sm focus:border-blue-500 focus:ring-blue-500">
+                                            <input type="text" name="description" value="{{ $advance->description }}" required maxlength="255" class="rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 text-sm focus:border-blue-500 focus:ring-blue-500">
+                                            <input type="number" name="amount" value="{{ $advance->amount }}" required step="0.01" min="0.01" class="rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 text-sm focus:border-blue-500 focus:ring-blue-500">
+                                            <button type="submit" class="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700">Speichern</button>
                                         </form>
                                     </td>
                                 </tr>

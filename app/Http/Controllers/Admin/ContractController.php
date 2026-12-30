@@ -258,7 +258,9 @@ class ContractController extends Controller
             $this->copyTemplateDocuments($template, $contract);
         }
 
-        return redirect()->route('admin.contracts.show', $contract)->with('success', 'Vertrag erstellt.');
+        $note = app(\App\Services\Royalties\ContractAdvances::class)->syncZession($contract);
+
+        return redirect()->route('admin.contracts.show', $contract)->with('success', trim("Vertrag erstellt. {$note}"));
     }
 
     public function show(Contract $contract)
@@ -417,6 +419,7 @@ class ContractController extends Controller
         );
 
         $contract->update($validated);
+        $note = app(\App\Services\Royalties\ContractAdvances::class)->syncZession($contract);
 
         $contract->parties()->delete();
         foreach ($parties as $i => $party) {
@@ -447,22 +450,32 @@ class ContractController extends Controller
             ]);
         }
 
-        return redirect()->route('admin.contracts.show', $contract)->with('success', 'Vertrag aktualisiert.');
+        return redirect()->route('admin.contracts.show', $contract)->with('success', trim("Vertrag aktualisiert. {$note}"));
     }
 
     public function storeAdvance(Request $request, Contract $contract)
     {
-        $data = $request->validate([
+        $contract->advances()->create($this->validatedAdvance($request) + ['currency' => 'CHF']);
+
+        return redirect()->to(route('admin.contracts.show', $contract))->with('success', 'Vorschuss erfasst.');
+    }
+
+    public function updateAdvance(Request $request, \App\Models\ContractAdvance $contractAdvance)
+    {
+        $contractAdvance->update($this->validatedAdvance($request));
+
+        return redirect()->route('admin.contracts.show', $contractAdvance->contract)->with('success', 'Vorschuss geändert.');
+    }
+
+    private function validatedAdvance(Request $request): array
+    {
+        return $request->validate([
             'date' => 'required|date',
             'description' => 'required|string|max:255',
             'amount' => 'required|numeric|min:0.01|max:9999999',
         ], [
             'amount.min' => 'Bitte einen Betrag erfassen.',
         ]);
-
-        $contract->advances()->create($data + ['currency' => 'CHF']);
-
-        return redirect()->to(route('admin.contracts.show', $contract))->with('success', 'Vorschuss erfasst.');
     }
 
     public function destroyAdvance(\App\Models\ContractAdvance $contractAdvance)
