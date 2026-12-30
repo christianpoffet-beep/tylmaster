@@ -132,13 +132,14 @@ function rightsEditor() {
             { label: 'Druckrechte (Print)', mode: 'split', split_a: 50, split_b: 50 },
             { label: 'Sonstige Einnahmen', mode: 'split', split_a: 50, split_b: 50 },
         ]},
-        label: { labels: ['Künstler', 'Label'], rights: [
+        // Label first, like the parties: the statements read a split by the order of the parties
+        label: { labels: ['Label', 'Künstler'], rights: [
             { label: 'Streaming & Downloads', mode: 'split', split_a: 20, split_b: 80 },
-            { label: 'Physische Verkäufe', mode: 'split', split_a: 15, split_b: 85 },
+            { label: 'Physische Verkäufe', mode: 'split', split_a: 20, split_b: 80 },
             { label: 'Synchronisation', mode: 'split', split_a: 50, split_b: 50 },
             { label: 'Aufführungsrechte', mode: 'custom', custom_text: 'gemäss Verwertungsgesellschaft' },
-            { label: 'Merchandising', mode: 'split', split_a: 70, split_b: 30 },
-            { label: 'Sonstige Einnahmen', mode: 'split', split_a: 50, split_b: 50 },
+            { label: 'Merchandising', mode: 'split', split_a: 20, split_b: 80 },
+            { label: 'Sonstige Einnahmen', mode: 'split', split_a: 20, split_b: 80 },
         ]},
         distribution: { labels: ['Künstler/Label', 'Distributor'], rights: [
             { label: 'Streaming & Downloads', mode: 'split', split_a: 80, split_b: 20 },
@@ -297,6 +298,8 @@ function rightsEditor() {
             // any names already typed in the first slots) so an auto-grown extra
             // party does not turn a 2-party preset into a phantom 3-party split.
             this.labels = this.labels.slice(0, preset.labels.length);
+            // The preset's own names in another order: take its order, else the splits land on the wrong party
+            if (preset.labels.every(l => this.labels.includes(l))) this.labels = [...preset.labels];
             while (this.labels.length < 2) this.labels.push('');
             preset.labels.forEach((l, j) => {
                 if (!this.labels[j]) this.labels[j] = l;
