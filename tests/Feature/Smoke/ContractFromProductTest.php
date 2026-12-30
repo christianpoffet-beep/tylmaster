@@ -146,4 +146,44 @@ class ContractFromProductTest extends TestCase
         $template = $this->template(['default_parties' => [['type' => 'organization', 'organization_id' => $this->label->id, 'share' => 40]]]);
         $this->get("/admin/contract-templates/{$template->id}/data")->assertOk()->assertJsonCount(1, 'default_parties');
     }
+
+    /** Templates saved with the old «Label-Standard» gave the artist 20 % and the label 80 % */
+    public function test_templates_with_the_old_label_preset_are_corrected(): void
+    {
+        $old = [
+            'rights_labels' => ['Künstler', 'Label'],
+            'rights' => [
+                ['label' => 'Streaming & Downloads', 'mode' => 'split', 'splits' => ['20', '80'], 'category' => 'streaming'],
+                ['label' => 'Physische Verkäufe', 'mode' => 'split', 'split_a' => '15', 'split_b' => '85'],
+                ['label' => 'Merchandising', 'mode' => 'split', 'splits' => [60, 40]],
+                ['label' => 'Aufführungsrechte', 'mode' => 'custom', 'custom_text' => 'gemäss Verwertungsgesellschaft'],
+            ],
+        ];
+        $label = ['type' => 'organization', 'organization_id' => $this->label->id, 'share' => 20];
+        $band = ['type' => 'organization', 'organization_id' => $this->band->id, 'share' => 80];
+        $open = $this->template($old);
+        $labelFirst = $this->template(['slug' => 'b', 'default_parties' => [$label, $band]] + $old);
+        $labelSecond = $this->template(['slug' => 'c', 'default_parties' => [$band, $label]] + $old);
+        $ownValues = ['rights' => [['label' => 'Streaming & Downloads', 'mode' => 'split', 'splits' => [70, 30]]]] + $old;
+        $changed = $this->template(['slug' => 'd'] + $ownValues);
+
+        $migration = require database_path('migrations/2026_12_30_100000_correct_label_preset_in_contract_templates.php');
+        $migration->up();
+        $migration->up(); // a second run changes nothing
+
+        foreach ([$open, $labelFirst] as $template) {
+            $template->refresh();
+            $this->assertSame(['Label', 'Künstler'], $template->rights_labels);
+            $this->assertEquals([[20, 80], [20, 80], [40, 60]], array_column($template->rights, 'splits'));
+            $this->assertSame('streaming', $template->rights[0]['category']);
+            $this->assertStringContainsString('mechanische Rechte', $template->rights[3]['label']);
+            $data = $this->fitted($template);
+            $this->assertSame((string) $this->label->id, $data['default_parties'][0]['organization_id']);
+            $this->assertEquals(20, $data['default_parties'][0]['share']);
+            $this->assertEquals(20, $data['rights'][0]['splits'][0]);
+        }
+        $this->assertSame(['Künstler', 'Label'], $labelSecond->refresh()->rights_labels);
+        $this->assertEquals([[80, 20], [80, 20], [60, 40]], array_column($labelSecond->rights, 'splits'));
+        $this->assertEquals($ownValues['rights'], $changed->refresh()->rights);
+    }
 }
