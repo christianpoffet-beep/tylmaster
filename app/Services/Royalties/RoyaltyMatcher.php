@@ -92,7 +92,7 @@ class RoyaltyMatcher
      * Tracks (for lines with an ISRC) or products (album lines) whose title
      * is close to the reported one, best first; the band counts too.
      *
-     * @return list<array{type: string, id: int, title: string, artist: string, isrc: ?string, score: int}>
+     * @return list<array{type: string, id: int, title: string, artist: string, isrc: ?string, details: ?string, score: int}>
      */
     public function suggestions(?string $isrc, ?string $artist, ?string $title, int $limit = 3): array
     {
@@ -101,11 +101,11 @@ class RoyaltyMatcher
         $candidates = $isrc
             ? $this->tracks()->map(fn (Track $t) => [
                 'type' => 'track', 'id' => $t->id, 'title' => $t->display_title, 'compare' => [$t->title, ...($t->alternative_titles ?? [])],
-                'artist' => $t->organizations->where('type', 'band')->pluck('primary_name')->join(', '), 'isrc' => $t->isrc_formatted,
+                'artist' => $t->organizations->where('type', 'band')->pluck('primary_name')->join(', '), 'isrc' => $t->isrc_formatted, 'details' => null,
             ])
             : $this->releases()->map(fn (Release $r) => [
                 'type' => 'release', 'id' => $r->id, 'title' => $r->title, 'compare' => [$r->title],
-                'artist' => $r->organizations->where('type', 'band')->pluck('primary_name')->join(', ') ?: (string) $r->main_artist, 'isrc' => null,
+                'artist' => $r->organizations->where('type', 'band')->pluck('primary_name')->join(', ') ?: (string) $r->main_artist, 'isrc' => null, 'details' => $r->distinction,
             ]);
 
         return $candidates
@@ -227,6 +227,6 @@ class RoyaltyMatcher
 
     private function releases(): Collection
     {
-        return $this->releases ??= Release::with('organizations')->get(['id', 'title', 'main_artist']);
+        return $this->releases ??= Release::with('organizations')->withCount('tracks')->get();
     }
 }

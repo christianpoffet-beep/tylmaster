@@ -178,10 +178,13 @@
                                     $closeness = $suggestion['score'] . '% Übereinstimmung';
                                 @endphp
                                 <button type="button" @click="choose({{ $suggestion['id'] }})"
-                                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-900/40 dark:text-blue-300 dark:hover:bg-blue-900/60"
+                                        class="px-3 py-1.5 rounded-lg text-left text-xs font-medium bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-900/40 dark:text-blue-300 dark:hover:bg-blue-900/60"
                                         title="Diesem {{ $suggestion['type'] === 'track' ? 'Track' : 'Produkt' }} zuordnen{{ $suggestion['isrc'] ? ' (ISRC im Tool: ' . $suggestion['isrc'] . ')' : '' }}">
                                     Zuordnen: {{ $suggestion['title'] }}{{ $suggestion['artist'] ? ' · ' . $suggestion['artist'] : '' }}
                                     <span class="font-normal text-blue-500/80 dark:text-blue-300/70">({{ $closeness }})</span>
+                                    @if($suggestion['details'])
+                                        <span class="block mt-0.5 font-normal text-gray-600 dark:text-gray-300">{{ $suggestion['details'] }}</span>
+                                    @endif
                                 </button>
                             @endforeach
                             <button type="button" @click="toggle()" class="px-3 py-1.5 rounded-lg text-xs font-medium text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700">
@@ -250,7 +253,7 @@
                                 <span class="block text-xs text-gray-500 dark:text-gray-400">{{ $group->track->band_names ?: '—' }}{{ $group->track->isrc ? ' · ' . $group->track->isrc_formatted : '' }}</span>
                             @elseif($group->release)
                                 <a href="{{ route('admin.releases.show', $group->release) }}" class="text-blue-600 dark:text-blue-400 hover:underline">{{ $targetTitle }}</a>
-                                <span class="block text-xs text-gray-500 dark:text-gray-400">Produkt</span>
+                                <span class="block text-xs text-gray-500 dark:text-gray-400">Produkt · {{ $group->release->distinction }}</span>
                             @endif
                             <div x-show="open" x-cloak class="mt-2">
                                 <form method="POST" action="{{ route('admin.royalties.assign', $import) }}" x-ref="form">
