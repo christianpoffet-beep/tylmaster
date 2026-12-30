@@ -738,7 +738,7 @@
                 <div>
                     <h4 class="text-sm font-medium text-gray-800 dark:text-gray-100">Abrechnungen: so wird gerechnet</h4>
                     <ol class="text-sm text-gray-600 dark:text-gray-300 list-decimal list-inside space-y-1 mt-1">
-                        <li>Verteilt wird, was Rebeat im Zeitraum in CHF ausbezahlt hat, und zwar nach der Nutzung im gleichen Zeitraum (EUR als Verteilschlüssel): «1 EUR Nutzung = CHF x». Wechselkurs, Gebühren und Abzüge tragen damit alle gleich. Darum muss die Nutzung des ganzen Zeitraums eingelesen sein &ndash; sonst warnt der Entwurf («sind die Nutzungsdaten vollständig?»).</li>
+                        <li>Verteilt wird, was Rebeat im Zeitraum in CHF ausbezahlt hat, und zwar nach der Nutzung im gleichen Zeitraum (EUR als Verteilschlüssel): «1 EUR Nutzung = CHF x». Wechselkurs, Gebühren und Abzüge tragen damit alle gleich. Darum muss die Nutzung des ganzen Zeitraums eingelesen sein &ndash; sonst warnt der Entwurf («sind die Nutzungsdaten vollständig?»). Das PDF erklärt den Künstler:innen die Rechnung: Vertriebsgebühr, durchschnittlicher Bankkurs und Verteilung.</li>
                         <li>Jeder Track und Monat geht nach dem Vertrag, der damals galt, und dessen Split für Streaming.</li>
                         <li>Der Anteil eigener Labels bleibt bei TYL. Künstler:innen und Labels bekommen ihren Anteil gutgeschrieben &ndash; abzüglich offener Vorschüsse ihres Vertrags.</li>
                         <li>Kein gültiger Vertrag: Produkte anderer Labels gehen zu 100 % ans Label; eigene bleiben bei TYL und erscheinen als Warnung. Nutzung ohne Track bleibt ebenfalls bei TYL.</li>
