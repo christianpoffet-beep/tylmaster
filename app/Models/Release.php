@@ -141,6 +141,21 @@ class Release extends Model
         return implode(', ', $this->product_type);
     }
 
+    /** What tells products of the same title apart, in one line - for pickers and suggestions. */
+    public function getDistinctionAttribute(): string
+    {
+        $tracks = $this->tracks_count ?? $this->tracks()->count();
+
+        return collect([
+            $this->product_type_display,
+            $this->release_date?->format('d.m.Y'),
+            $tracks . ($tracks == 1 ? ' Track' : ' Tracks'),
+            ($code = $this->ean_upc ?: $this->upc) ? 'EAN/UPC ' . $code : null,
+            $this->catalog_number ? 'Kat.-Nr. ' . $this->catalog_number : null,
+            '#' . $this->id,
+        ])->filter()->join(' · ');
+    }
+
     public function getTerritoryDisplayAttribute(): string
     {
         if (empty($this->territory)) return '';

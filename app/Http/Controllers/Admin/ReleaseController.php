@@ -544,10 +544,12 @@ class ReleaseController extends Controller
             $query->where('title', 'like', "%{$q}%");
         }
 
-        $results = $query->orderBy('title')->limit(50)->get()->map(fn ($r) => [
+        $results = $query->with('organizations')->withCount('tracks')->orderBy('title')->limit(50)->get()->map(fn ($r) => [
             'id' => $r->id,
             'title' => $r->title,
             'product_type' => $r->product_type,
+            'artist' => $r->main_artist_display,
+            'details' => $r->distinction,
         ]);
 
         return response()->json($results);

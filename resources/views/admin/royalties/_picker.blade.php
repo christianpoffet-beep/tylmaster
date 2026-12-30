@@ -10,7 +10,7 @@
             <button type="button" @click="choose(item.id)" class="w-full text-left px-3 py-2 hover:bg-blue-50 dark:hover:bg-gray-700">
                 <span class="block text-sm text-gray-900 dark:text-gray-100" x-text="item.title"></span>
                 <span class="block text-xs text-gray-500 dark:text-gray-400"
-                      x-text="[item.artist, item.isrc, item.products].filter(Boolean).join(' · ')"></span>
+                      x-text="[item.artist, item.isrc, item.products, item.details].filter(Boolean).join(' · ')"></span>
             </button>
         </template>
     </div>

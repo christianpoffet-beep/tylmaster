@@ -188,6 +188,29 @@ class RebeatMatcherTest extends TestCase
         $this->assertSame(100, RoyaltyMatcher::titleScore('Pre-Natal Cannibalism', 'pre natal cannibalism'));
     }
 
+    public function test_products_of_the_same_title_can_be_told_apart(): void
+    {
+        $user = User::factory()->create();
+        $digital = Release::create(['title' => 'Das Album', 'product_type' => ['Digital Album'], 'release_date' => '2023-03-01', 'ean_upc' => '7640000000017']);
+        $digital->organizations()->attach($this->band);
+        $digital->tracks()->attach($this->track, ['track_number' => 1, 'disc_number' => 1]);
+        $vinyl = Release::create(['title' => 'Das Album', 'product_type' => ['Vinyl 12"'], 'catalog_number' => 'TYL-012']);
+        $import = app(RebeatImporter::class)->import($this->standardExport(), 'first.csv');
+
+        $digitalLine = "Digital Album · 01.03.2023 · 1 Track · EAN/UPC 7640000000017 · #{$digital->id}";
+        $vinylLine = "Vinyl 12\" · 0 Tracks · Kat.-Nr. TYL-012 · #{$vinyl->id}";
+
+        $this->actingAs($user)->get("/admin/royalties/imports/{$import->id}")->assertOk()->assertSee($digitalLine)->assertSee($vinylLine);
+
+        $found = collect($this->actingAs($user)->getJson('/admin/releases-search?q=Das+Album')->assertOk()->json())->keyBy('id');
+        $this->assertSame(['Testband', $digitalLine], [$found[$digital->id]['artist'], $found[$digital->id]['details']]);
+        $this->assertSame($vinylLine, $found[$vinyl->id]['details']);
+
+        // Still told apart once assigned
+        app(RoyaltyMatcher::class)->assign('rebeat', null, 'Testband', 'Das Album', null, $vinyl->id);
+        $this->actingAs($user)->get("/admin/royalties/imports/{$import->id}")->assertOk()->assertSee('Produkt · ' . $vinylLine)->assertDontSee($digitalLine);
+    }
+
     public function test_the_pages_upload_confirm_and_remove_an_import(): void
     {
         $user = User::factory()->create();

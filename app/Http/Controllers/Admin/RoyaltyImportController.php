@@ -307,7 +307,7 @@ class RoyaltyImportController extends Controller
 
         $groups = $withIsrc->concat($withoutIsrc);
         $tracks = Track::with('organizations')->findMany($groups->pluck('track_id')->filter()->unique())->keyBy('id');
-        $releases = Release::findMany($groups->pluck('release_id')->filter()->unique())->keyBy('id');
+        $releases = Release::withCount('tracks')->findMany($groups->pluck('release_id')->filter()->unique())->keyBy('id');
 
         return $groups->map(function ($group) use ($tracks, $releases) {
             $group->track = $group->track_id ? $tracks->get($group->track_id) : null;
