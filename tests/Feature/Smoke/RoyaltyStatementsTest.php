@@ -263,11 +263,14 @@ class RoyaltyStatementsTest extends TestCase
         $this->own->update(['email' => 'info@label.test', 'phone' => '+41 44 000 00 00']);
         $html = view('admin.royalties.pdf', $document->data($statement, $parties->first(), $result))->render();
         foreach (['ENTWURF', 'Tar Pond', 'Tar Pond – Coroner', '80 %', '55.20', '44.16',
-                  'Verrechnung Vorschüsse und Kosten gemäss Vertrag (danach noch offen: CHF 0.00)', '− 5.00',
+                  'Verrechnung Vorschüsse und Kosten gemäss Vertrag (danach noch offen: CHF 0.00)', '– 5.00',
                   'CHF 70.00', 'CHF 39.16', 'CHF 109.16', 'Wir überweisen Dir den Saldo',
-                  'Fragen zur Abrechnung beantworten wir gerne: info@label.test · +41 44 000 00 00'] as $expected) {
+                  'Fragen zur Abrechnung beantworten wir gerne: info@label.test</p>',
+                  'kann The yelling light für Streaming &amp; Downloads bei Drittanbietern CHF 92.00 abrechnen'] as $expected) {
             $this->assertStringContainsString($expected, $html);
         }
+        $this->assertStringNotContainsString('+41 44 000 00 00', $html, 'Questions by e-mail only');
+        $this->assertStringNotContainsString('Rebeat', view('admin.royalties.pdf', $document->data($statement, $parties->first(), $result, true))->render());
 
         $this->actingAs($this->user)->get("/admin/royalties/statements/{$statement->id}/pdf/org-{$this->band->id}")
             ->assertOk()->assertHeader('Content-Type', 'application/pdf');
@@ -281,6 +284,42 @@ class RoyaltyStatementsTest extends TestCase
         $archive->close();
         @unlink($zip->baseResponse->getFile()->getPathname());
         $this->assertSame(['Abrechnung_2023-2025_tar-pond_ENTWURF.pdf', 'Abrechnung_2023-2025_zentrum_ENTWURF.pdf'], $names);
+    }
+
+    /** Fee, bank rate and distribution on the cover - the same for the draft and the final statement */
+    public function test_the_pdf_explains_how_eur_became_chf(): void
+    {
+        $statement = $this->statement();
+        $document = app(\App\Services\Royalties\RoyaltyStatementDocument::class);
+        $text = function () use (&$statement, $document) {
+            ['result' => $result, 'parties' => $parties] = $document->prepare($statement);
+
+            return preg_replace('/\s+/', ' ', view('admin.royalties.pdf', $document->data($statement, $parties->first(), $result))->render());
+        };
+
+        $draft = $text();
+        app(\App\Services\Royalties\RoyaltyStatementBooker::class)->finalize($statement);
+        $statement = $statement->fresh();
+        foreach ([$draft, $text()] as $html) {
+            foreach (['Einnahmen von EUR 117.65', 'behält der Vertrieb 15 % (EUR 17.65); es bleiben EUR 100.00',
+                      'EUR 100.00 ausbezahlt', 'im Durchschnitt zu 0.9200', 'CHF 92.00 ÷ EUR 100.00 = CHF 0.9200 pro EUR Nutzung'] as $expected) {
+                $this->assertStringContainsString($expected, $html);
+            }
+            $this->assertStringNotContainsString('weicht vom Wechselkurs ab', $html);
+        }
+
+        // More paid out than reported: the value is no exchange rate, and the PDF says so
+        app(\App\Services\Royalties\RoyaltyStatementBooker::class)->undo($statement);
+        $statement = $statement->fresh();
+        $extra = RoyaltyPayment::create(['paid_at' => '2023-02-01', 'amount' => 9.2, 'amount_foreign' => 10, 'origin' => 'manual', 'fingerprint' => 'x']);
+        $html = $text();
+        $this->assertStringContainsString('im Durchschnitt zu 0.9200', $html);
+        $this->assertStringContainsString('= CHF 1.0120 pro EUR Nutzung', $html);
+        $this->assertStringContainsString('weicht vom Wechselkurs ab', $html);
+
+        // A payout without its EUR: no rate is claimed
+        $extra->update(['amount_foreign' => null]);
+        $this->assertStringNotContainsString('Wechselkurs', $text());
     }
 
     /** «Vertrag erstellen» lists a band once per member: one credit, its usage once, its share in full */
