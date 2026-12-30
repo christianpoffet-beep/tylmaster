@@ -89,6 +89,7 @@ Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () 
     Route::patch('contracts/{contract}/documents/{document}/archive', [ContractController::class, 'archiveDocument'])->name('contracts.documents.archive');
     Route::post('contracts/{contract}/pdf', [ContractController::class, 'pdf'])->name('contracts.pdf');
     Route::post('contracts/{contract}/advances', [ContractController::class, 'storeAdvance'])->name('contracts.advances.store');
+    Route::put('contract-advances/{contractAdvance}', [ContractController::class, 'updateAdvance'])->name('contracts.advances.update');
     Route::delete('contract-advances/{contractAdvance}', [ContractController::class, 'destroyAdvance'])->name('contracts.advances.destroy');
     Route::resource('documents', DocumentController::class)->only(['index', 'create', 'store', 'show', 'destroy']);
     Route::get('documents/{document}/download', [DocumentController::class, 'download'])->name('documents.download');
@@ -198,6 +199,7 @@ Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () 
     Route::post('royalties/payments', [RoyaltyPaymentController::class, 'store'])->name('royalties.payments.store');
     Route::post('royalties/payments/upload', [RoyaltyPaymentController::class, 'upload'])->name('royalties.payments.upload');
     Route::delete('royalties/payments/{royaltyPayment}', [RoyaltyPaymentController::class, 'destroy'])->name('royalties.payments.destroy');
+    Route::get('royalties/advances', [\App\Http\Controllers\Admin\RoyaltyAdvanceController::class, 'index'])->name('royalties.advances');
     Route::get('royalties/payouts', [RoyaltyPayoutController::class, 'index'])->name('royalties.payouts.index');
     Route::get('royalties/payouts/create', [RoyaltyPayoutController::class, 'create'])->name('royalties.payouts.create');
     Route::post('royalties/payouts', [RoyaltyPayoutController::class, 'store'])->name('royalties.payouts.store');

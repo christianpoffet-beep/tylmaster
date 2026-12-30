@@ -14,11 +14,12 @@ class ContractAdvance extends Model
 {
     use LogsActivity;
 
-    protected $fillable = ['contract_id', 'date', 'description', 'amount', 'currency'];
+    protected $fillable = ['contract_id', 'date', 'description', 'amount', 'currency', 'from_zession'];
 
     protected $casts = [
         'date' => 'date',
         'amount' => 'decimal:2',
+        'from_zession' => 'boolean', // stands for the zession of the contract
     ];
 
     public function contract()
