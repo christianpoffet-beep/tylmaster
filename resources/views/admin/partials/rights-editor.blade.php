@@ -137,7 +137,7 @@ function rightsEditor() {
             { label: 'Streaming & Downloads', mode: 'split', split_a: 20, split_b: 80 },
             { label: 'Physische Verkäufe', mode: 'split', split_a: 20, split_b: 80 },
             { label: 'Synchronisation', mode: 'split', split_a: 50, split_b: 50 },
-            { label: 'Aufführungsrechte', mode: 'custom', custom_text: 'gemäss Verwertungsgesellschaft' },
+            { label: 'Urheberrechte (Aufführungs- und mechanische Rechte)', mode: 'custom', custom_text: 'gemäss Verwertungsgesellschaft' },
             { label: 'Merchandising', mode: 'split', split_a: 20, split_b: 80 },
             { label: 'Sonstige Einnahmen', mode: 'split', split_a: 20, split_b: 80 },
         ]},
