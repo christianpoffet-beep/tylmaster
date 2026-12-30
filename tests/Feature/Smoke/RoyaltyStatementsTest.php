@@ -304,6 +304,32 @@ class RoyaltyStatementsTest extends TestCase
         $this->assertEqualsWithDelta(17, $result['items']->sum('recouped'), 0.001);
     }
 
+    /** The one-time migration: zessions of active contracts are recouped like any advance */
+    public function test_zessions_of_active_contracts_become_advances_once(): void
+    {
+        $this->contract->advances()->delete();
+        $this->contract->update(['has_zession' => true, 'zession_amount' => 12.5, 'zession_currency' => 'CHF']);
+        $make = fn (array $data) => Contract::create($data + ['title' => 'X', 'type' => 'label', 'status' => 'active',
+            'has_zession' => true, 'zession_amount' => 300, 'zession_currency' => 'CHF']);
+        $recorded = $make([]);
+        $recorded->advances()->create(['date' => '2024-05-01', 'description' => 'Schon erfasst', 'amount' => 300]);
+        $make(['status' => 'draft']);
+        $make(['zession_currency' => 'EUR']);
+        $make(['has_zession' => false]);
+        $make(['zession_amount' => null]);
+
+        $migration = require database_path('migrations/2026_12_30_200000_record_contract_zessions_as_advances.php');
+        $migration->up();
+        $migration->up(); // again: nothing twice
+
+        $this->assertSame(2, \App\Models\ContractAdvance::count(), 'The new one and the one recorded before');
+        $advance = $this->contract->advances()->sole();
+        $this->assertSame(['2026-12-01', 12.5, 'CHF'], [$advance->date->toDateString(), (float) $advance->amount, $advance->currency]);
+
+        $result = app(\App\Services\Royalties\RoyaltyStatementCalculator::class)->calculate($this->statement());
+        $this->assertEqualsWithDelta(12.5, $result['items']->sum('recouped'), 0.001);
+    }
+
     /** Fee, bank rate and distribution on the cover - the same for the draft and the final statement */
     public function test_the_pdf_explains_how_eur_became_chf(): void
     {
