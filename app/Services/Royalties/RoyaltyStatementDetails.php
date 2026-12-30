@@ -146,7 +146,7 @@ class RoyaltyStatementDetails
             }
 
             foreach ($items as $index => $item) {
-                // A party standing twice in a contract has its usage counted twice in the item
+                // Statements finalized before 2026-12-30 count the usage of a band once per member in the contract
                 $sum = $eur[$index] ?? 0.0;
                 $times = abs($sum) > 0.000001 ? max(1, (int) round($item->usage_amount / $sum)) : 1;
                 if (abs($item->usage_amount - $sum * $times) > 0.01) {
