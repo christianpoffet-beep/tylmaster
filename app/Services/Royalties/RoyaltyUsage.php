@@ -150,11 +150,15 @@ class RoyaltyUsage
         return $salesType === 'Download' ? 'download' : 'stream';
     }
 
-    /** "SWITZERLAND" reads "Switzerland"; nothing given reads "ohne Angabe" */
+    /** "SWITZERLAND" reads "Switzerland", Tidal is still reported by its former name; nothing given reads "ohne Angabe" */
     public static function label(string $column, ?string $value): string
     {
         if ($value === null || trim($value) === '') return 'ohne Angabe';
 
-        return $column === 'country' ? mb_convert_case(mb_strtolower($value), MB_CASE_TITLE) : $value;
+        return match (true) {
+            $column === 'country' => mb_convert_case(mb_strtolower($value), MB_CASE_TITLE),
+            $column === 'portal' && strcasecmp(trim($value), 'Wimp') === 0 => 'Tidal',
+            default => $value,
+        };
     }
 }
