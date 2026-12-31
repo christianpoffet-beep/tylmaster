@@ -447,6 +447,33 @@ class RoyaltyStatementsTest extends TestCase
         $this->get("{$url}/pdf/org-{$this->band->id}")->assertOk();
     }
 
+    /** Far below a Rappen: shown with six decimals and counted, also once the statement is final (which keeps four) */
+    public function test_the_details_show_tiny_amounts_with_six_decimals(): void
+    {
+        $line = RoyaltyLine::whereNotNull('track_id')->where('track_id', \App\Models\Track::where('title', 'Fog')->value('id'))->orderBy('period')->first();
+        RoyaltyLine::where('track_id', $line->track_id)->whereKeyNot($line->id)->delete();
+        $line->update(['amount' => 0.000049, 'portal' => 'TikTok']);
+
+        $statement = $this->statement();
+        $document = app(\App\Services\Royalties\RoyaltyStatementDocument::class);
+        $seen = [];
+        foreach ([false, true] as $final) {
+            if ($final) app(RoyaltyStatementBooker::class)->finalize($statement);
+            ['result' => $result, 'parties' => $parties] = $document->prepare($statement->refresh());
+            $band = $parties->firstWhere('key', "org-{$this->band->id}");
+            $expected = number_format(0.000049 * $result['factor'] * 0.8, 6, '.', '');
+            $this->assertGreaterThan(0, (float) $expected);
+
+            $data = $document->data($statement, $band, $result, true);
+            $this->assertSame($expected, number_format($data['details']['portal']->firstWhere('name', 'TikTok')->amount, 6, '.', ''));
+            $html = view('admin.royalties.pdf', $data)->render();
+            $this->assertGreaterThanOrEqual(2, substr_count($html, ">{$expected}<"), 'With its track and its service');
+            $this->assertEqualsWithDelta($band->items->sum('amount'), $band->share, 0.0000001);
+            $seen[] = substr($html, strpos($html, 'Details zur Nutzung</h1>'));
+        }
+        $this->assertSame($seen[0], $seen[1], 'Draft and final statement show the same');
+    }
+
     public function test_the_details_go_out_by_mail_on_request(): void
     {
         config(['services.brevo.api_key' => 'test-key']);
