@@ -28,6 +28,24 @@ class RoyaltyStatementItem extends Model
         'recouped' => 'float',
     ];
 
+    /**
+     * Revenue and share in CHF with all their decimals, for the details: a
+     * final statement keeps four, while its usage and factor give the rest.
+     * The kept amounts stand where they say something else.
+     *
+     * @return array{base: float, amount: float}
+     */
+    public function exact(float $factor): array
+    {
+        $base = $this->usage_amount * $factor;
+        $amount = $base * $this->percent / 100;
+
+        return [
+            'base' => abs($base - $this->base_amount) < 0.0001 ? $base : $this->base_amount,
+            'amount' => abs($amount - $this->amount) < 0.0001 ? $amount : $this->amount,
+        ];
+    }
+
     public function statement()
     {
         return $this->belongsTo(RoyaltyStatement::class, 'royalty_statement_id');

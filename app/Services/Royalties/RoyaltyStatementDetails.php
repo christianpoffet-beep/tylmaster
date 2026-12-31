@@ -33,7 +33,7 @@ class RoyaltyStatementDetails
      */
     public function breakdowns(RoyaltyStatement $statement, object $party, array $result): array
     {
-        $shares = $this->shares($statement, $party, $result['items']);
+        $shares = $this->shares($statement, $party, $result);
         $sums = array_fill_keys(array_keys(self::BREAKDOWNS), []);
 
         $rows = $this->lines($statement, $party)
@@ -68,7 +68,7 @@ class RoyaltyStatementDetails
     /** Every reported line as CSV (UTF-8 with BOM and semicolons, as Excel opens it) */
     public function csv(RoyaltyStatement $statement, object $party, array $result): string
     {
-        $shares = $this->shares($statement, $party, $result['items']);
+        $shares = $this->shares($statement, $party, $result);
         $handle = fopen('php://temp', 'r+');
         fwrite($handle, "\xEF\xBB\xBF");
         fputcsv($handle, self::CSV_HEADER, ';', '"', '');
@@ -123,9 +123,9 @@ class RoyaltyStatementDetails
      *
      * @return array<string, array<string, object{item: Item, rate: float}>>
      */
-    private function shares(RoyaltyStatement $statement, object $party, Collection $allItems): array
+    private function shares(RoyaltyStatement $statement, object $party, array $result): array
     {
-        $contracts = $allItems->groupBy(fn (Item $i) => self::key($i))
+        $contracts = $result['items']->groupBy(fn (Item $i) => self::key($i))
             ->map(fn (Collection $items) => $items->unique(fn (Item $i) => (string) $i->contract_id)->values());
         $own = $party->items->groupBy(fn (Item $i) => self::key($i));
 
@@ -156,7 +156,7 @@ class RoyaltyStatementDetails
             }
             foreach ($assigned as $month => $index) {
                 $shares[$key][$month] = (object) ['item' => $items[$index],
-                    'rate' => abs($eur[$index]) > 0.000001 ? $items[$index]->amount / $eur[$index] : 0.0];
+                    'rate' => abs($eur[$index]) > 0.000001 ? $items[$index]->exact($result['factor'])['amount'] / $eur[$index] : 0.0];
             }
         }
 

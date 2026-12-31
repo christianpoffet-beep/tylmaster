@@ -1,5 +1,6 @@
 @php
     $chf = fn ($v) => number_format((float) $v, 2, '.', "'");
+    $exact = fn ($v) => number_format((float) $v, 6, '.', "'"); // as reported: many amounts are far below a Rappen
     $int = fn ($v) => number_format((int) $v, 0, '.', "'");
     $pct = fn ($v) => rtrim(rtrim(number_format((float) $v, 2, '.', ''), '0'), '.') . ' %';
     $period = $statement->period_from->format('d.m.Y') . ' – ' . $statement->period_to->format('d.m.Y');
@@ -181,16 +182,17 @@
             </thead>
             <tbody>
                 @foreach($group->items as $item)
+                    @php $amounts = $item->exact($result['factor']); @endphp
                     <tr>
                         <td>{{ $item->track?->display_title ?? ($item->release ? $item->release->title . ' (Album-Download)' : '—') }}</td>
                         <td class="num">{{ $int($item->quantity) }}</td>
-                        <td class="num">{{ $chf($item->base_amount) }}</td>
-                        <td class="num">{{ $chf($item->amount) }}</td>
+                        <td class="num">{{ $exact($amounts['base']) }}</td>
+                        <td class="num">{{ $exact($amounts['amount']) }}</td>
                     </tr>
                 @endforeach
                 <tr class="sum">
                     <td colspan="3">Anteil</td>
-                    <td class="num">{{ $chf($group->share) }}</td>
+                    <td class="num">{{ $exact($group->items->sum(fn ($i) => $i->exact($result['factor'])['amount'])) }}</td>
                 </tr>
             </tbody>
         </table>
@@ -211,13 +213,13 @@
                     <tr>
                         <td>{{ $row->name }}</td>
                         <td class="num">{{ $int($row->quantity) }}</td>
-                        <td class="num">{{ $chf($row->amount) }}</td>
+                        <td class="num">{{ $exact($row->amount) }}</td>
                     </tr>
                 @endforeach
                 <tr class="sum">
                     <td>Total</td>
                     <td class="num">{{ $int($details[$key]->sum('quantity')) }}</td>
-                    <td class="num">{{ $chf($details[$key]->sum('amount')) }}</td>
+                    <td class="num">{{ $exact($details[$key]->sum('amount')) }}</td>
                 </tr>
             </tbody>
         </table>
