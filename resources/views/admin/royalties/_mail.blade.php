@@ -12,8 +12,8 @@
         Per E-Mail versenden
         <span class="font-normal text-gray-500 dark:text-gray-400">· {{ $recipients->filter(fn ($r) => $r->last?->status === \App\Models\RoyaltyStatementMail::SENT)->count() }} von {{ $recipients->count() }} versendet</span>
     </summary>
-    <form method="POST" action="{{ route('admin.royalties.statements.mail', $statement) }}" class="px-5 pb-5 space-y-4"
-          x-data="{ test: @js((bool) old('test', !$final)) }">
+    <form method="POST" action="{{ route('admin.royalties.statements.mail', $statement, false) }}" class="px-5 pb-5 space-y-4"
+          x-data="statementMails(@js((bool) old('test', !$final)))" @submit.prevent="send($el)">
         @csrf
         <p class="text-xs text-gray-500 dark:text-gray-400">
             Jede Partei erhält ihr PDF als Anhang, über denselben Absender wie die Kampagnen.
@@ -68,7 +68,11 @@
 
         <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
             <input type="checkbox" name="detailed" value="1" @checked(old('detailed')) class="rounded border-gray-300 dark:border-gray-600 text-blue-600 focus:ring-blue-500">
-            Mit detaillierter Abrechnung (Tracks, Monate, Dienste, Abotypen, Länder) und CSV-Liste aller Meldungen
+            Detailliertes PDF (Deckblatt und Tracks, Monate, Dienste, Abotypen, Länder) statt des einfachen
+        </label>
+        <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+            <input type="checkbox" name="csv" value="1" @checked(old('csv')) class="rounded border-gray-300 dark:border-gray-600 text-blue-600 focus:ring-blue-500">
+            Zusätzlich die CSV-Liste aller Meldungen
         </label>
 
         <div class="flex flex-wrap items-center gap-3">
@@ -82,8 +86,67 @@
             @error('test_address') <p class="text-red-500 text-xs">{{ $message }}</p> @enderror
         </div>
 
-        <button type="submit" class="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700"
-                x-text="test ? 'Probe senden' : 'Abrechnungen versenden'"
+        <button type="submit" :disabled="busy" class="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 disabled:opacity-60"
+                x-text="busy ? `${done} von ${total} …` : (test ? 'Probe senden' : 'Abrechnungen versenden')"
                 @click="if (!test && !confirm('Die Abrechnungen jetzt an die ausgewählten Parteien senden?')) $event.preventDefault()">Senden</button>
+        <p x-show="message" x-cloak class="text-sm text-gray-700 dark:text-gray-300">
+            <span x-text="message"></span>
+            <a href="{{ route('admin.royalties.statements.show', $statement) }}" class="text-blue-600 dark:text-blue-400 hover:underline">Seite neu laden</a> für den Stand pro Partei.
+        </p>
+        <template x-for="error in errors"><p class="text-sm text-red-600 dark:text-red-400" x-text="error"></p></template>
     </form>
 </details>
+
+<script>
+/** One request per party: all in one take longer than the server allows. Never repeated by itself, a mail may be out already. */
+function statementMails(test) {
+    return {
+        test,
+        busy: false,
+        done: 0,
+        total: 0,
+        message: '',
+        errors: [],
+
+        async send(form) {
+            if (this.busy) return;
+            const keys = [...form.querySelectorAll('input[name^="send["]:checked')].map(input => input.name);
+            this.errors = keys.length ? [] : ['Bitte mindestens eine Partei auswählen.'];
+            this.message = '';
+            if (!keys.length) return;
+
+            const all = new FormData(form);
+            this.busy = true;
+            this.done = 0;
+            this.total = keys.length;
+            let sent = 0;
+            for (const key of keys) {
+                const data = new FormData();
+                for (const [name, value] of all.entries()) {
+                    if (!name.startsWith('send[') || name === key) data.append(name, value);
+                }
+                const party = form.querySelector(`input[name="${key}"]`).closest('tr').children[1].textContent.trim();
+                try {
+                    const response = await fetch(form.action, { method: 'POST', body: data, credentials: 'same-origin', headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
+                    const result = await response.json().catch(() => null);
+                    if (response.ok && result) {
+                        sent += result.sent;
+                        this.errors.push(...result.errors);
+                    } else if (response.status < 500 && result?.message) {
+                        // Wrong for everyone (text, address, not set up): no use going on
+                        this.errors.push(result.message);
+                        break;
+                    } else {
+                        this.errors.push(`${party}: Der Server hat nicht richtig geantwortet (${response.status}). Bitte nach dem Neuladen prüfen, ob die Mail draussen ist.`);
+                    }
+                } catch (e) {
+                    this.errors.push(`${party}: keine Verbindung. Bitte nach dem Neuladen prüfen, ob die Mail draussen ist.`);
+                }
+                this.done++;
+            }
+            this.message = `${sent} von ${keys.length} ${this.test ? 'Probe-Mails' : 'Abrechnungen'} gesendet.`;
+            this.busy = false;
+        },
+    };
+}
+</script>

@@ -276,14 +276,13 @@ class RoyaltyStatementsTest extends TestCase
             ->assertOk()->assertHeader('Content-Type', 'application/pdf');
         $this->actingAs($this->user)->get("/admin/royalties/statements/{$statement->id}/pdf/org-99999")->assertNotFound();
 
-        $zip = $this->actingAs($this->user)->get("/admin/royalties/statements/{$statement->id}/pdfs")->assertOk();
-        $archive = new \ZipArchive();
-        $archive->open($zip->baseResponse->getFile()->getPathname());
-        $names = [];
-        for ($i = 0; $i < $archive->numFiles; $i++) $names[] = $archive->getNameIndex($i);
-        $archive->close();
-        @unlink($zip->baseResponse->getFile()->getPathname());
-        $this->assertSame(['Abrechnung_2023-2025_tar-pond_ENTWURF.pdf', 'Abrechnung_2023-2025_zentrum_ENTWURF.pdf'], $names);
+        // The page packs the ZIP itself, from one address per file of each party
+        $this->actingAs($this->user)->get("/admin/royalties/statements/{$statement->id}")->assertOk()
+            ->assertSee('Alle herunterladen (ZIP)')->assertSee('Einfaches PDF')->assertSee('CSV-Liste')
+            ->assertSee('Abrechnungen_2023-2025_ENTWURF.zip')
+            ->assertSee("org-{$this->zentrum->id}?details=1", false);
+        $this->assertStringContainsString('filename=Abrechnung_2023-2025_tar-pond_ENTWURF.pdf', str_replace('"', '', $this->actingAs($this->user)
+            ->get("/admin/royalties/statements/{$statement->id}/pdf/org-{$this->band->id}")->headers->get('Content-Disposition')));
     }
 
     public function test_an_advance_dated_after_the_statement_is_pointed_out(): void
@@ -448,16 +447,10 @@ class RoyaltyStatementsTest extends TestCase
         $this->get("{$url}/csv/org-{$this->band->id}")->assertOk()->assertDownload('Abrechnung_2023-2025_tar-pond_Details.csv');
         $this->get("{$url}/csv/org-99999")->assertNotFound();
         $this->get($url)->assertOk()->assertSee('Details')->assertSee("/csv/org-{$this->band->id}", false);
-        $zip = $this->get("{$url}/pdfs?details=1")->assertOk()->baseResponse->getFile()->getPathname();
-        $archive = new \ZipArchive();
-        $archive->open($zip);
-        $this->assertSame(4, $archive->numFiles);
-        $archive->close();
-        @unlink($zip);
-
         // Contract dates changed afterwards: no wrong details, the cover still works
         $amendment->update(['start_date' => '2025-12-01']);
         $this->get("{$url}/csv/org-{$this->band->id}")->assertRedirect($url)->assertSessionHas('error');
+        $this->getJson("{$url}/csv/org-{$this->band->id}")->assertStatus(422)->assertJsonStructure(['message']);
         $this->get("{$url}/pdf/org-{$this->band->id}")->assertOk();
     }
 
@@ -466,11 +459,18 @@ class RoyaltyStatementsTest extends TestCase
         config(['services.brevo.api_key' => 'test-key']);
         \Illuminate\Support\Facades\Http::fake(['api.brevo.com/*' => \Illuminate\Support\Facades\Http::response(['messageId' => '<m1>'], 201)]);
         $statement = $this->statement();
-        $this->actingAs($this->user)->post("/admin/royalties/statements/{$statement->id}/mail", [
-            'subject' => 'x', 'body' => 'y', 'send' => ["org-{$this->band->id}" => '1'], 'test' => '1', 'test_address' => 'ich@example.test', 'detailed' => '1',
-        ])->assertSessionHas('success');
-        \Illuminate\Support\Facades\Http::assertSent(fn ($request) => array_column($request['attachment'], 'name')
-            === ['Abrechnung_2023-2025_tar-pond_Details_ENTWURF.pdf', 'Abrechnung_2023-2025_tar-pond_Details_ENTWURF.zip']);
+        $url = "/admin/royalties/statements/{$statement->id}/mail";
+        $data = ['subject' => 'x', 'body' => 'y', 'send' => ["org-{$this->band->id}" => '1'], 'test' => '1', 'test_address' => 'ich@example.test'];
+
+        // Details and CSV each on their own; the page asks for JSON, one party at a time
+        $details = 'Abrechnung_2023-2025_tar-pond_Details_ENTWURF.pdf';
+        $csv = 'Abrechnung_2023-2025_tar-pond_Details_ENTWURF.zip';
+        foreach ([[['detailed' => '1'], [$details]], [['detailed' => '1', 'csv' => '1'], [$details, $csv]],
+                  [['csv' => '1'], ['Abrechnung_2023-2025_tar-pond_ENTWURF.pdf', $csv]]] as [$options, $names]) {
+            $this->actingAs($this->user)->postJson($url, $data + $options)->assertOk()->assertExactJson(['sent' => 1, 'failed' => 0, 'errors' => []]);
+            \Illuminate\Support\Facades\Http::assertSent(fn ($request) => array_column($request['attachment'], 'name') === $names);
+        }
+        $this->postJson($url, ['test' => null] + $data)->assertStatus(422)->assertJsonFragment(['message' => 'Ein Entwurf geht nur als Probe hinaus. Zuerst die Abrechnung abschliessen.']);
     }
 
     public function test_the_statements_go_out_by_mail_with_their_pdf(): void

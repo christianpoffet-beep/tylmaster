@@ -66,7 +66,7 @@ class RoyaltyStatementMailer
      * @param array<string, string> $recipients party key => address
      * @return array{sent: int, failed: int, errors: list<string>}
      */
-    public function send(RoyaltyStatement $statement, array $recipients, string $subject, string $body, ?string $testAddress = null, bool $detailed = false): array
+    public function send(RoyaltyStatement $statement, array $recipients, string $subject, string $body, ?string $testAddress = null, bool $detailed = false, bool $csv = false): array
     {
         if (!$this->brevo->isConfigured()) {
             throw new RoyaltyStatementException('Der Mailversand (Brevo) ist nicht eingerichtet: BREVO_API_KEY fehlt in der .env.');
@@ -92,7 +92,7 @@ class RoyaltyStatementMailer
 
             // Before anything goes out: a party whose details do not add up is reported, the others still get theirs
             try {
-                $attachments = $this->attachments($statement, $party, $result, $detailed);
+                $attachments = $this->attachments($statement, $party, $result, $detailed, $csv);
             } catch (RoyaltyStatementException $e) {
                 $failed++;
                 $errors[] = $e->getMessage();
@@ -133,12 +133,12 @@ class RoyaltyStatementMailer
         return ['sent' => $sent, 'failed' => $failed, 'errors' => $errors];
     }
 
-    /** The PDF; detailed, also every line of usage as CSV (zipped, it can have some megabytes) */
-    private function attachments(RoyaltyStatement $statement, object $party, array $result, bool $detailed): array
+    /** The PDF (simple or detailed); on request also every line of usage as CSV (zipped, it can have some megabytes) */
+    private function attachments(RoyaltyStatement $statement, object $party, array $result, bool $detailed, bool $csv): array
     {
         $attachments = [['name' => $this->document->fileName($statement, $party, $detailed),
             'content' => $this->document->pdf($statement, $party, $result, $detailed)->output()]];
-        if ($detailed) {
+        if ($csv) {
             $path = tempnam(sys_get_temp_dir(), 'details');
             $zip = new \ZipArchive();
             $zip->open($path, \ZipArchive::OVERWRITE);

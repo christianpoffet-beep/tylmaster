@@ -89,24 +89,6 @@ class RoyaltyStatementDocument
         return $this->details->csv($statement, $party, $result);
     }
 
-    /** All documents of a statement in one ZIP (detailed: with the CSV lists); returns the path of a temporary file */
-    public function zip(RoyaltyStatement $statement, bool $detailed = false): string
-    {
-        ['result' => $result, 'parties' => $parties] = $this->prepare($statement);
-        $path = tempnam(sys_get_temp_dir(), 'abrechnung') . '.zip';
-        $zip = new \ZipArchive();
-        $zip->open($path, \ZipArchive::CREATE | \ZipArchive::OVERWRITE);
-        foreach ($parties as $party) {
-            $zip->addFromString($this->fileName($statement, $party, $detailed), $this->pdf($statement, $party, $result, $detailed)->output());
-            if ($detailed) {
-                $zip->addFromString($this->fileName($statement, $party, true, 'csv'), $this->csv($statement, $party, $result));
-            }
-        }
-        $zip->close();
-
-        return $path;
-    }
-
     public function fileName(RoyaltyStatement $statement, object $party, bool $detailed = false, string $extension = 'pdf'): string
     {
         $name = Str::slug(Str::ascii($party->name, 'de')) ?: 'partei';
