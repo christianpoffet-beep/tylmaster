@@ -18,7 +18,7 @@
     </div>
 </div>
 
-<form method="POST" action="{{ route('admin.campaigns.update', $campaign) }}" class="max-w-4xl"
+<form method="POST" action="{{ route('admin.campaigns.update', $campaign) }}" class="max-w-7xl"
       x-data="campaignForm()" x-init="init()">
     @csrf @method('PUT')
 
@@ -104,12 +104,7 @@
                    class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 text-sm focus:border-blue-500 focus:ring-blue-500">
         </div>
 
-        <div>
-            <label for="body" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Inhalt (HTML)</label>
-            <textarea name="body" id="body" x-ref="body" rows="20"
-                      class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 text-sm font-mono focus:border-blue-500 focus:ring-blue-500">{{ old('body', $campaign->body) }}</textarea>
-            <p class="text-xs text-gray-400 mt-1">Platzhalter: {name}, {email}, {organization}</p>
-        </div>
+        @include('admin.partials.email-editor', ['body' => old('body', $campaign->body)])
 
         <div>
             <label for="notes" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Notizen (intern)</label>
@@ -138,6 +133,7 @@ function campaignForm() {
                 const data = await res.json();
                 this.$refs.subject.value = data.subject || '';
                 this.$refs.body.value = data.body || '';
+                this.$refs.body.dispatchEvent(new Event('input'));
                 document.getElementById('language').value = data.language || 'de';
             } catch (e) {
                 console.error('Fehler beim Laden der Vorlage', e);
