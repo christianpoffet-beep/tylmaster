@@ -29,7 +29,7 @@ class RoyaltyStatementDetails
 
     /**
      * @param array $result as RoyaltyStatementDocument::prepare gives it
-     * @return array<string, Collection<int, object{name: string, quantity: int, usage: float, amount: float}>>
+     * @return array<string, Collection<int, object{name: string, quantity: int, amount: float}>>
      */
     public function breakdowns(RoyaltyStatement $statement, object $party, array $result): array
     {
