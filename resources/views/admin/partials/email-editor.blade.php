@@ -142,6 +142,26 @@
     if (!code.value.trim() && view === 'preview') view = 'split';
     setView(view);
     render();
+
+    // Warnen, wenn im Formular etwas ungespeichert ist (auch Betreff usw.)
+    const form = code.form;
+    const snapshot = () => JSON.stringify([...new FormData(form)]);
+    // Nach einem Validierungsfehler ist das Angezeigte noch nicht gespeichert
+    const hasErrors = @json($errors->any());
+    let saved = null;
+    let leaving = false;
+    // Erst wenn Alpine die Felder gesetzt hat
+    document.addEventListener('DOMContentLoaded', () => setTimeout(() => { saved = snapshot(); }));
+    document.addEventListener('submit', (e) => {
+        if (e.defaultPrevented) return;
+        // Speichern und Löschen brauchen keine Warnung
+        if (e.target === form || e.target.querySelector('[name="_method"][value="DELETE"]')) leaving = true;
+    });
+    window.addEventListener('pageshow', () => { leaving = false; });
+    window.addEventListener('beforeunload', (e) => {
+        if (leaving || saved === null) return;
+        if (hasErrors || snapshot() !== saved) e.preventDefault();
+    });
 })();
 </script>
 @endpush
