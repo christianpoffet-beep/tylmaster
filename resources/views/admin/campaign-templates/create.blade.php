@@ -7,7 +7,7 @@
     <a href="{{ route('admin.campaign-templates.index') }}" class="text-sm text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200">&larr; Zurück zu Kampagnenvorlagen</a>
 </div>
 
-<form method="POST" action="{{ route('admin.campaign-templates.store') }}" class="max-w-4xl">
+<form method="POST" action="{{ route('admin.campaign-templates.store') }}" class="max-w-7xl">
     @csrf
 
     <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6 space-y-6">
@@ -50,13 +50,7 @@
             @error('subject') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
         </div>
 
-        <div>
-            <label for="body" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Inhalt (HTML)</label>
-            <textarea name="body" id="body" rows="20"
-                      class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 text-sm font-mono focus:border-blue-500 focus:ring-blue-500">{{ old('body') }}</textarea>
-            <p class="text-xs text-gray-400 mt-1">Platzhalter: {name}, {email}, {organization} — werden beim Versand ersetzt.</p>
-            @error('body') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
-        </div>
+        @include('admin.partials.email-editor', ['body' => old('body')])
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
