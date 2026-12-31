@@ -53,30 +53,18 @@ class RoyaltyStatementDocument
     }
 
     /**
-     * How the EUR of the usage became CHF, for the explanation on the cover:
-     * the distributor's fee (gross to net) and the rate the bank applied.
-     * paid_eur and bank_rate are null unless every payout has its EUR.
+     * The exchange rate the bank applied, for the cover. Both values are null
+     * unless every payout has its EUR.
      *
-     * @return array{gross: float, fee: float, fee_percent: float, net: float, paid_eur: ?float, bank_rate: ?float}
+     * @return array{paid_eur: ?float, bank_rate: ?float}
      */
     private function conversion(RoyaltyStatement $statement, array $result): array
     {
-        $lines = $statement->is_final ? $statement->lines() : RoyaltyStatementCalculator::openLines($statement);
         $payments = $statement->is_final ? $statement->payments()->get() : $result['payments'];
-
-        $gross = (float) $lines->sum('amount_gross');
-        $net = $result['usage'];
         $paidEur = $payments->isNotEmpty() && $payments->every(fn ($p) => (float) $p->amount_foreign > 0)
             ? (float) $payments->sum('amount_foreign') : null;
 
-        return [
-            'gross' => $gross,
-            'fee' => $gross - $net,
-            'fee_percent' => $gross > 0 ? ($gross - $net) / $gross * 100 : 0.0,
-            'net' => $net,
-            'paid_eur' => $paidEur,
-            'bank_rate' => $paidEur ? $result['pot'] / $paidEur : null,
-        ];
+        return ['paid_eur' => $paidEur, 'bank_rate' => $paidEur ? $result['pot'] / $paidEur : null];
     }
 
     public function pdf(RoyaltyStatement $statement, object $party, array $result, bool $detailed = false): \Barryvdh\DomPDF\PDF
