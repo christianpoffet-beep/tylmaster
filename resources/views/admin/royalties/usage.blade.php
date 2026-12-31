@@ -182,7 +182,7 @@
                             <td class="px-5 py-1.5 text-gray-700 dark:text-gray-300 whitespace-nowrap">{{ $line->period->format('m.Y') }}</td>
                             @unless($isTrack) <td class="px-3 py-1.5 text-gray-700 dark:text-gray-300">{{ $line->title }}</td> @endunless
                             <td class="px-3 py-1.5 text-gray-700 dark:text-gray-300">{{ \App\Services\Royalties\RoyaltyUsage::label('country', $line->country) }}</td>
-                            <td class="px-3 py-1.5 text-gray-700 dark:text-gray-300">{{ $line->portal ?? $line->shop }}</td>
+                            <td class="px-3 py-1.5 text-gray-700 dark:text-gray-300">{{ $line->portal ? \App\Services\Royalties\RoyaltyUsage::label('portal', $line->portal) : $line->shop }}</td>
                             <td class="px-3 py-1.5 text-gray-500 dark:text-gray-400">{{ $line->stream_type ?? '—' }}</td>
                             <td class="px-3 py-1.5 text-gray-500 dark:text-gray-400">{{ \App\Services\Royalties\RoyaltyUsage::KINDS[\App\Services\Royalties\RoyaltyUsage::kind($line->sales_type, $line->sales_category)] }}</td>
                             <td class="px-3 py-1.5 text-right tabular-nums text-gray-900 dark:text-gray-100">{{ $int($line->quantity) }}</td>

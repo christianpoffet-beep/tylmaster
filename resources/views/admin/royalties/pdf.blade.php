@@ -155,6 +155,11 @@
         Die Nutzung wird uns pro Monat gemeldet; Dienste und Abotypen stehen da, wie sie in der Meldung heissen.
         Kleine Abweichungen in den Summen kommen vom Runden.
     </p>
+    <p>
+        <strong>Warum ist ein Stream nicht überall gleich viel wert?</strong>
+        Den Betrag legt der jeweilige Dienst fest, einen festen Preis pro Stream gibt es nicht. Er hängt vor allem von den Einnahmen des Dienstes,
+        vom Land, vom Abotyp und von der Gesamtzahl der Streams im Monat ab. Wir übernehmen die gemeldeten Beträge und teilen sie nach Deinem Vertrag auf.
+    </p>
 
     @foreach($contracts as $group)
         <h2>

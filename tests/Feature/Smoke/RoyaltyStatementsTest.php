@@ -452,7 +452,7 @@ class RoyaltyStatementsTest extends TestCase
     {
         $line = RoyaltyLine::whereNotNull('track_id')->where('track_id', \App\Models\Track::where('title', 'Fog')->value('id'))->orderBy('period')->first();
         RoyaltyLine::where('track_id', $line->track_id)->whereKeyNot($line->id)->delete();
-        $line->update(['amount' => 0.000049, 'portal' => 'TikTok']);
+        $line->update(['amount' => 0.000049, 'portal' => 'Wimp']);
 
         $statement = $this->statement();
         $document = app(\App\Services\Royalties\RoyaltyStatementDocument::class);
@@ -465,9 +465,11 @@ class RoyaltyStatementsTest extends TestCase
             $this->assertGreaterThan(0, (float) $expected);
 
             $data = $document->data($statement, $band, $result, true);
-            $this->assertSame($expected, number_format($data['details']['portal']->firstWhere('name', 'TikTok')->amount, 6, '.', ''));
+            $this->assertSame($expected, number_format($data['details']['portal']->firstWhere('name', 'Tidal')->amount, 6, '.', ''));
             $html = view('admin.royalties.pdf', $data)->render();
             $this->assertGreaterThanOrEqual(2, substr_count($html, ">{$expected}<"), 'With its track and its service');
+            $this->assertStringContainsString('Warum ist ein Stream nicht überall gleich viel wert?', $html);
+            $this->assertStringNotContainsString('Wimp', $html, 'Tidal by its name of today');
             $this->assertEqualsWithDelta($band->items->sum('amount'), $band->share, 0.0000001);
             $seen[] = substr($html, strpos($html, 'Details zur Nutzung</h1>'));
         }
