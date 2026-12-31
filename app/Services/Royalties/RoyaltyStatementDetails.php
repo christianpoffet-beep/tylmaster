@@ -52,9 +52,8 @@ class RoyaltyStatementDetails
                 'kind' => RoyaltyUsage::KINDS[RoyaltyUsage::kind($row->sales_type, $row->sales_category)],
             ];
             foreach ($names as $breakdown => $name) {
-                $sums[$breakdown][$name] ??= (object) ['name' => $name, 'quantity' => 0, 'usage' => 0.0, 'amount' => 0.0];
+                $sums[$breakdown][$name] ??= (object) ['name' => $name, 'quantity' => 0, 'amount' => 0.0];
                 $sums[$breakdown][$name]->quantity += (int) $row->quantity;
-                $sums[$breakdown][$name]->usage += (float) $row->eur;
                 $sums[$breakdown][$name]->amount += (float) $row->eur * $share->rate;
             }
         }

@@ -41,8 +41,6 @@
     table.summary tr.total td { border-top: 1pt solid #1f2937; font-weight: bold; font-size: 10pt; }
     .muted { color: #6b7280; }
     .conversion { margin-top: 14pt; font-size: 8pt; color: #4b5563; page-break-inside: avoid; }
-    .conversion h2 { color: #1f2937; font-size: 9pt; }
-    .conversion p { margin-bottom: 3pt; }
 </style>
 </head>
 <body>
@@ -138,35 +136,13 @@
     @endif
 </p>
 @php $conversion = $result['conversion']; @endphp
-<div class="conversion">
-    <h2>So wird der Erlös berechnet</h2>
-    <p>
-        <strong>Gebühren:</strong>
-        @if($conversion['fee'] > 0.004)
-            Die Drittanbieter melden für alle Titel im Zeitraum Einnahmen von EUR {{ $chf($conversion['gross']) }}.
-            Davon behält der Vertrieb {{ $pct($conversion['fee_percent']) }} (EUR {{ $chf($conversion['fee']) }}); es bleiben EUR {{ $chf($conversion['net']) }}.
-        @else
-            Die Drittanbieter melden für alle Titel im Zeitraum EUR {{ $chf($conversion['net']) }}.
-        @endif
-        The yelling light zieht vor der Aufteilung nach Vertrag nichts Weiteres ab.
+@if($conversion['bank_rate'])
+    <p class="conversion">
+        <strong>Wechselkurs:</strong>
+        Im Zeitraum wurden uns EUR {{ $chf($conversion['paid_eur']) }} ausbezahlt. Die Bank hat sie am Tag des Eingangs in CHF {{ $chf($result['pot']) }} umgerechnet,
+        im Durchschnitt zu {{ number_format($conversion['bank_rate'], 4, '.', "'") }}.
     </p>
-    @if($conversion['bank_rate'])
-        <p>
-            <strong>Wechselkurs:</strong>
-            Im Zeitraum wurden uns EUR {{ $chf($conversion['paid_eur']) }} ausbezahlt. Die Bank hat sie am Tag des Eingangs in CHF {{ $chf($result['pot']) }} umgerechnet,
-            im Durchschnitt zu {{ number_format($conversion['bank_rate'], 4, '.', "'") }}.
-        </p>
-    @endif
-    <p>
-        <strong>Verteilung:</strong>
-        Die CHF {{ $chf($result['pot']) }} werden im Verhältnis zur gemeldeten Nutzung auf alle Titel verteilt:
-        CHF {{ $chf($result['pot']) }} ÷ EUR {{ $chf($conversion['net']) }} = CHF {{ number_format($result['factor'], 4, '.', "'") }} pro EUR Nutzung.
-        @if($conversion['bank_rate'] && abs($result['factor'] / $conversion['bank_rate'] - 1) > 0.005)
-            Dieser Wert weicht vom Wechselkurs ab, weil die Auszahlungen im Zeitraum nicht genau der gemeldeten Nutzung entsprechen –
-            sie treffen zum Beispiel erst Monate nach der Nutzung ein.
-        @endif
-    </p>
-</div>
+@endif
 <p style="margin-top: 14pt">Fragen zur Abrechnung beantworten wir gerne{{ $contactLine ? ': ' . $contactLine : '.' }}</p>
 <p class="muted">Erstellt am {{ $generatedAt->format('d.m.Y') }}.</p>
 @if($details !== null)
@@ -176,7 +152,7 @@
     <p>
         Woraus sich Dein Anteil von CHF {{ $chf($party->share) }} zusammensetzt{{ $party->recouped > 0.004 ? ', vor der Verrechnung von Vorschüssen' : '' }}.
         Die Nutzung wird uns pro Monat gemeldet; Dienste und Abotypen stehen da, wie sie in der Meldung heissen.
-        Kleine Abweichungen in den Summen kommen vom Runden. Jede einzelne Meldung (Monat, Track, Land, Dienst, Abotyp, Betrag) steht in der CSV-Liste zu dieser Abrechnung.
+        Kleine Abweichungen in den Summen kommen vom Runden.
     </p>
 
     @foreach($contracts as $group)
@@ -199,7 +175,6 @@
                 <tr>
                     <th>Track / Produkt</th>
                     <th>Nutzungen</th>
-                    <th>Nutzung EUR</th>
                     <th>Erlös CHF</th>
                     <th>Anteil CHF</th>
                 </tr>
@@ -209,13 +184,12 @@
                     <tr>
                         <td>{{ $item->track?->display_title ?? ($item->release ? $item->release->title . ' (Album-Download)' : '—') }}</td>
                         <td class="num">{{ $int($item->quantity) }}</td>
-                        <td class="num">{{ $chf($item->usage_amount) }}</td>
                         <td class="num">{{ $chf($item->base_amount) }}</td>
                         <td class="num">{{ $chf($item->amount) }}</td>
                     </tr>
                 @endforeach
                 <tr class="sum">
-                    <td colspan="4">Anteil</td>
+                    <td colspan="3">Anteil</td>
                     <td class="num">{{ $chf($group->share) }}</td>
                 </tr>
             </tbody>
@@ -229,7 +203,6 @@
                 <tr>
                     <th>{{ $label }}</th>
                     <th>Nutzungen</th>
-                    <th>Nutzung EUR</th>
                     <th>Anteil CHF</th>
                 </tr>
             </thead>
@@ -238,14 +211,12 @@
                     <tr>
                         <td>{{ $row->name }}</td>
                         <td class="num">{{ $int($row->quantity) }}</td>
-                        <td class="num">{{ $chf($row->usage) }}</td>
                         <td class="num">{{ $chf($row->amount) }}</td>
                     </tr>
                 @endforeach
                 <tr class="sum">
                     <td>Total</td>
                     <td class="num">{{ $int($details[$key]->sum('quantity')) }}</td>
-                    <td class="num">{{ $chf($details[$key]->sum('usage')) }}</td>
                     <td class="num">{{ $chf($details[$key]->sum('amount')) }}</td>
                 </tr>
             </tbody>

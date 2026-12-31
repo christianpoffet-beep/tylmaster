@@ -329,8 +329,8 @@ class RoyaltyStatementsTest extends TestCase
         $this->assertEqualsWithDelta(12.5, $result['items']->sum('recouped'), 0.001);
     }
 
-    /** Fee, bank rate and distribution on the cover - the same for the draft and the final statement */
-    public function test_the_pdf_explains_how_eur_became_chf(): void
+    /** The bank rate on the cover, without fee and distribution - the same for the draft and the final statement */
+    public function test_the_pdf_names_the_exchange_rate_only(): void
     {
         $statement = $this->statement();
         $document = app(\App\Services\Royalties\RoyaltyStatementDocument::class);
@@ -344,24 +344,17 @@ class RoyaltyStatementsTest extends TestCase
         app(\App\Services\Royalties\RoyaltyStatementBooker::class)->finalize($statement);
         $statement = $statement->fresh();
         foreach ([$draft, $text()] as $html) {
-            foreach (['Einnahmen von EUR 117.65', 'behält der Vertrieb 15 % (EUR 17.65); es bleiben EUR 100.00',
-                      'EUR 100.00 ausbezahlt', 'im Durchschnitt zu 0.9200', 'CHF 92.00 ÷ EUR 100.00 = CHF 0.9200 pro EUR Nutzung'] as $expected) {
-                $this->assertStringContainsString($expected, $html);
+            $this->assertStringContainsString('EUR 100.00 ausbezahlt', $html);
+            $this->assertStringContainsString('im Durchschnitt zu 0.9200', $html);
+            foreach (['So wird der Erlös berechnet', 'Gebühren:', 'behält der Vertrieb', 'Verteilung:', 'pro EUR Nutzung'] as $removed) {
+                $this->assertStringNotContainsString($removed, $html);
             }
-            $this->assertStringNotContainsString('weicht vom Wechselkurs ab', $html);
         }
 
-        // More paid out than reported: the value is no exchange rate, and the PDF says so
+        // A payout without its EUR: no rate is claimed
         app(\App\Services\Royalties\RoyaltyStatementBooker::class)->undo($statement);
         $statement = $statement->fresh();
-        $extra = RoyaltyPayment::create(['paid_at' => '2023-02-01', 'amount' => 9.2, 'amount_foreign' => 10, 'origin' => 'manual', 'fingerprint' => 'x']);
-        $html = $text();
-        $this->assertStringContainsString('im Durchschnitt zu 0.9200', $html);
-        $this->assertStringContainsString('= CHF 1.0120 pro EUR Nutzung', $html);
-        $this->assertStringContainsString('weicht vom Wechselkurs ab', $html);
-
-        // A payout without its EUR: no rate is claimed
-        $extra->update(['amount_foreign' => null]);
+        RoyaltyPayment::create(['paid_at' => '2023-02-01', 'amount' => 9.2, 'origin' => 'manual', 'fingerprint' => 'x']);
         $this->assertStringNotContainsString('Wechselkurs', $text());
     }
 
