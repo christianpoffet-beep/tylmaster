@@ -107,7 +107,10 @@ class RoyaltyStatementController extends Controller
         ]);
     }
 
-    /** The statements to the parties by e-mail - or, as a test, all to one address */
+    /**
+     * The statements to the parties by e-mail - or, as a test, all to one address.
+     * The page posts one party at a time (JSON), so no request takes long.
+     */
     public function mail(Request $request, RoyaltyStatement $royaltyStatement, \App\Services\Royalties\RoyaltyStatementMailer $mailer)
     {
         $data = $request->validate([
@@ -118,6 +121,7 @@ class RoyaltyStatementController extends Controller
             'email.*' => 'nullable|string|max:255',
             'test' => 'nullable|boolean',
             'detailed' => 'nullable|boolean',
+            'csv' => 'nullable|boolean',
             'test_address' => 'nullable|required_if:test,1|email|max:255',
         ], [
             'test_address.required_if' => 'Bitte die Adresse für den Probeversand angeben.',
@@ -130,9 +134,13 @@ class RoyaltyStatementController extends Controller
 
         @set_time_limit(600);
         try {
-            $result = $mailer->send($royaltyStatement, $recipients, $data['subject'], $data['body'], $request->boolean('test') ? $data['test_address'] : null, $request->boolean('detailed'));
+            $result = $mailer->send($royaltyStatement, $recipients, $data['subject'], $data['body'], $request->boolean('test') ? $data['test_address'] : null, $request->boolean('detailed'), $request->boolean('csv'));
         } catch (\App\Services\Royalties\RoyaltyStatementException $e) {
-            return back()->withInput()->with('error', $e->getMessage());
+            return $request->expectsJson() ? response()->json(['message' => $e->getMessage()], 422)
+                : back()->withInput()->with('error', $e->getMessage());
+        }
+        if ($request->expectsJson()) {
+            return response()->json($result);
         }
 
         $message = $request->boolean('test')
@@ -183,12 +191,13 @@ class RoyaltyStatementController extends Controller
         try {
             return $document->pdf($royaltyStatement, $match, $result, $detailed)->stream($document->fileName($royaltyStatement, $match, $detailed));
         } catch (RoyaltyStatementException $e) {
-            return redirect()->route('admin.royalties.statements.show', $royaltyStatement)->with('error', $e->getMessage());
+            return $request->expectsJson() ? response()->json(['message' => $e->getMessage()], 422)
+                : redirect()->route('admin.royalties.statements.show', $royaltyStatement)->with('error', $e->getMessage());
         }
     }
 
     /** Every reported line behind the share of one party */
-    public function csv(RoyaltyStatement $royaltyStatement, string $party, \App\Services\Royalties\RoyaltyStatementDocument $document)
+    public function csv(Request $request, RoyaltyStatement $royaltyStatement, string $party, \App\Services\Royalties\RoyaltyStatementDocument $document)
     {
         @set_time_limit(120);
         ['result' => $result, 'parties' => $parties] = $document->prepare($royaltyStatement->load('accounting'));
@@ -197,30 +206,14 @@ class RoyaltyStatementController extends Controller
         try {
             $csv = $document->csv($royaltyStatement, $match, $result);
         } catch (RoyaltyStatementException $e) {
-            return redirect()->route('admin.royalties.statements.show', $royaltyStatement)->with('error', $e->getMessage());
+            return $request->expectsJson() ? response()->json(['message' => $e->getMessage()], 422)
+                : redirect()->route('admin.royalties.statements.show', $royaltyStatement)->with('error', $e->getMessage());
         }
 
         return response($csv, 200, [
             'Content-Type' => 'text/csv; charset=UTF-8',
             'Content-Disposition' => 'attachment; filename="' . $document->fileName($royaltyStatement, $match, true, 'csv') . '"',
         ]);
-    }
-
-    /** All statements of the parties in one ZIP */
-    public function pdfs(Request $request, RoyaltyStatement $royaltyStatement, \App\Services\Royalties\RoyaltyStatementDocument $document)
-    {
-        @set_time_limit(300);
-        @ini_set('memory_limit', '512M');
-        $detailed = $request->boolean('details');
-        try {
-            $path = $document->zip($royaltyStatement->load('accounting'), $detailed);
-        } catch (RoyaltyStatementException $e) {
-            return back()->with('error', $e->getMessage());
-        }
-        $name = 'Abrechnungen_' . $royaltyStatement->period_from->format('Y') . '-' . $royaltyStatement->period_to->format('Y')
-            . ($detailed ? '_Details' : '') . ($royaltyStatement->is_final ? '' : '_ENTWURF') . '.zip';
-
-        return response()->download($path, $name)->deleteFileAfterSend();
     }
 
     public function finalize(RoyaltyStatement $royaltyStatement, RoyaltyStatementBooker $booker)
